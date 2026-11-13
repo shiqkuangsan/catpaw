@@ -1,5 +1,26 @@
 # Changelog
 
+## 5.3.0 - Unreleased
+
+续接摘要改为展示当前状态与其新鲜度，Next 可整体重写且不丢历史。见
+[ADR-0039](../../docs/decisions/0039-current-state-resumption-and-next-rewrite.md)。
+
+- hook 和 `status`：按最近活动排序；每个 Work 显示最近活动时间、Next 设定时间与此后新增条数、最近 1–3 条记录标题。
+  Next 不超过 1200 字时完整显示（不再截断，避免截掉“do NOT merge”这类内容），更长的不显示正文、只提示重写。
+  open Gap 完整显示，accepted Gap 只给数量和编号。hook 只展开最近活动的 5 个 Work，其余各留一行，不再隐藏。
+  `status <id>` 显示 Next hash，Recent 列出 Next 设定之后的全部记录（至少 5 条、至多 20 条）。
+- 新命令 `catpaw next <id> [<文本>] [--body-file f|-] [--if-unchanged <hash>]`：在看板锁内整体重写 Next，
+  旧 Next 存为一条 Note（带 `next` 字段）；hash 不符时拒绝写入（exit 2）。`start --next` 同样打标。
+- `note` 只给 `--body-file` 时，以正文第一行非空内容作摘要，不再报 “Missing text.”。
+- `convert` 不再往进行中 Work 的 Next 写入“Condense the imported schema 2 record…”占位句；
+  已转换看板中的这句需要按看板单独清理。
+- `updated` 由日期改为 UTC 时间戳；已有看板在下次写入时更新。
+- 提示：Work 带 `parent` 时显示；`repos` 中路径不存在时提醒（例如 worktree 已删除）；
+  `check --output` 指向项目外或被 Git 忽略的路径时提醒。
+- policy：Next 是重写的当前状态，不是日志；Decisions 只放带日期的长期约定，用户决定附原话，被推翻的标“已取代”；
+  交接写进 Note 正文；上下文压缩后继续也算续接；Check 摘要、文档、commit message 中的未覆盖边角
+  和会话留下的长期副作用都记为 Gap。
+
 ## 5.2.2 - Unreleased
 
 - 代跑检查转发非终端 stdin。此前子进程 stdin 被忽略，`python3 -` 加 heredoc 的检查读到空输入、

@@ -31,12 +31,15 @@ npm install -g /path/to/catpaw
 ```
 
 `WORK.md` frontmatter：`id`、`title`、`status`（open/blocked/done/dropped）、`risk`（normal/high）、
-`repos`（JSON 数组，相对项目根）、`parent`、`created`、`updated`。Gaps 每行
+`repos`（JSON 数组，相对项目根）、`parent`、`created`（日期）、`updated`（UTC 时间戳，如 `2026-11-13T06:40:00Z`；
+旧看板的日期值在下次写入时更新）。Gaps 每行
 `- [open|accepted] G<n>: <内容>`。除 `status` 和 Gaps 外可以直接编辑；
-状态和 Gap 通过命令变更，以便留下记录。
+状态和 Gap 通过命令变更，以便留下记录。Next 可以手工编辑，但推荐 `catpaw next <id>` 整体重写：
+在 `.lock` 下写入，旧 Next 存为一条 Note；`--if-unchanged <hash>`（hash 见 `status <id>`）在 Next 已被他人改动时拒绝写入（exit 2）。
 
 `LOG.md` 每条记录以 `<!-- catpaw {...} -->` 开头，JSON 中含 `at`、`kind`，Check 另含
-`result`、`by`、`snapshot`、`repos`，可选 `actor`、`output`；代跑的 Check 另含 `run`
+`result`、`by`、`snapshot`、`repos`，可选 `actor`、`output`；由 `next` 或 `start --next` 写入的 Note
+另含 `next`（新 Next 的 12 位 sha256），续接摘要据此给出“Next 设定时间、此后新增 K 条”，手工编辑后显示 unknown；代跑的 Check 另含 `run`
 （`command`、`cwd`、`exit`、`ms`，可选 `signal`，运行中文件变化时有 `drift`）。不要改写已有记录。
 
 所有写命令在 `.lock` 下读改写，并发调用不会丢 Gap 或重复分配 id。`finish` 和 `gate` 把
@@ -63,4 +66,4 @@ catpaw convert --apply    # 执行
 **schema 2 → 4**：旧 Work 正文、Plan 和 Evidence 原文按时间从新到旧写入对应 `LOG.md`；有结果的 Evidence 变为 Check，
 其 snapshot 为 `schema2:<candidate>`，永远不算当前。Milestone 变为 Work，成员通过 `parent` 关联。
 topic Evidence、`index.md` 和其他目录只在 `archive/schema-2/` 中保留。转换前后校验条目数和
-failed/blocked 数量，旧看板在转换期间被修改则放弃替换。仍在进行的 Work 会在 Next 中提示整理导入内容。
+failed/blocked 数量，旧看板在转换期间被修改则放弃替换。

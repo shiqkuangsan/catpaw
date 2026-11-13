@@ -189,13 +189,12 @@ async function plan(root) {
 }
 
 function render(work) {
-  const active = work.data.status === "open" || work.data.status === "blocked";
   const sections = new Map([
     ["Goal", work.data.title],
     ["Acceptance", work.acceptance ? `- ${work.acceptance}` : ""],
     ["Gaps", ""],
     ["Decisions", ""],
-    ["Next", [work.next, active ? "Condense the imported schema 2 record in LOG.md into Goal, Acceptance, Gaps and Next." : ""].filter(Boolean).join("\n\n")],
+    ["Next", work.next ?? ""],
   ]);
   const workText = formatFrontmatter(work.data, joinSections(`${work.id}: ${work.data.title}`, sections));
   const logText = work.entries.slice().reverse().map((e) => formatEntry({ at: e.at, ...e.meta }, e.body)).join("");

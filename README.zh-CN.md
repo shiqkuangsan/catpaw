@@ -36,11 +36,12 @@ catpaw init
 catpaw start "限制 Jira 流转权限" --risk high --repos .,../jira
 catpaw check W-001 "单测与契约测试" -- npm test
 catpaw check W-001 passed "安全审查" --independent --actor reviewer
+catpaw next W-001 "契约测试已通过；下一步：生产钉钉链路试运行"
 catpaw gap W-001 add "生产钉钉链路未验证"
 catpaw finish W-001
 ```
 
-hook 会在会话开始时注入进行中的 Work（Claude Code），并在推送时拦截不一致的记录（Git pre-push）。
+hook 会在会话开始时按最近活动顺序注入进行中的 Work，附 Next 的设定时间和此后新增的记录（Claude Code），并在推送时拦截不一致的记录（Git pre-push）。
 宿主接入、看板格式和 schema 2 转换见 [src/runtime/README.md](src/runtime/README.md)。
 
 ## 开发

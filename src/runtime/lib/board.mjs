@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { formatFrontmatter, parseFrontmatter } from "./frontmatter.mjs";
@@ -30,6 +31,22 @@ async function exists(file) {
 
 export function today() {
   return new Date().toISOString().slice(0, 10);
+}
+
+export function timestamp() {
+  return new Date().toISOString().replace(/\.\d+Z$/, "Z");
+}
+
+// Next longer than this is not shown in briefs and triggers a rewrite hint.
+export const NEXT_LIMIT = 1200;
+
+export function nextText(work) {
+  return (work.sections.get("Next") ?? "").replace(/\r\n/g, "\n").trim();
+}
+
+// Short content hash of Next, for "Next set" lookup and --if-unchanged.
+export function nextHash(text) {
+  return createHash("sha256").update(text.replace(/\r\n/g, "\n").trim()).digest("hex").slice(0, 12);
 }
 
 export function boardPaths(projectRoot) {
@@ -157,7 +174,7 @@ export async function readWork(board, id) {
 }
 
 export async function writeWork(work) {
-  const data = { ...work.data, updated: today() };
+  const data = { ...work.data, updated: timestamp() };
   const body = joinSections(`${data.id}: ${data.title}`, work.sections);
   await writeAtomic(work.files.work, formatFrontmatter(data, body));
   work.data = data;

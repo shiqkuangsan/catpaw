@@ -82,6 +82,7 @@ test("convert applies, archives the original and keeps every failure", async () 
   assert.match(work, /parent: MS-001/);
   assert.match(work, /- Follow-up passes/);
   assert.match(work, /rerun staging/);
+  assert.doesNotMatch(work, /Condense the imported/);
 
   const status = await run(dir, "status");
   assert.match(status.text, /CatPaw: 2 active Work \(1 done, 1 dropped\)/);

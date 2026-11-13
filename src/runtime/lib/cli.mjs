@@ -1,21 +1,25 @@
 import { spawn } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { createWriteStream } from "node:fs";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   CatpawError,
+  NEXT_LIMIT,
   SCHEMA,
   STATUSES,
   boardPaths,
+  compareIds,
   confirmBoardSchema,
   detectSchema,
   initBoard,
   listWorkIds,
   lockBoard,
+  nextHash,
   nextId,
+  nextText,
   openBoard,
   readWork,
   supportsSchema,
@@ -40,13 +44,18 @@ Usage: catpaw <command> [args] [--project <path>] [--json]
   init                                  Create a schema ${SCHEMA} board in .catpaw/
   start <title> [--risk high] [--repos a,b] [--id ID] [--parent ID]
         [--goal text] [--acceptance text]... [--next text]
-  status [<id>]                         Open Work, or one Work with finishability
+  status [<id>]                         Active Work by recent activity, or one
+                                        Work with finishability and Next hash
   check <id> <passed|failed|blocked|not-run> <summary>
         [--independent] [--actor name] [--output path]... [--body-file f|-]
   check <id> <summary> [--timeout sec] [...] -- <command> [args]
                                         CatPaw runs the command and records
                                         the result from its exit code
-  note <id> <text> [--body-file f|-]    Decision, finding or handoff
+  next <id> [<text>] [--body-file f|-] [--if-unchanged hash]
+                                        Rewrite Next as current state; the old
+                                        Next is kept as a note in LOG.md
+  note <id> [<text>] [--body-file f|-]  Finding or handoff; without text the
+                                        body's first line is the summary
   gap <id> add <text>                   Record something not yet verified
   gap <id> accept <G#> <reason>         User accepts a gap; it stays visible
   gap <id> close <G#> <how>             Gap resolved
@@ -138,19 +147,91 @@ function describe(entry) {
   return `check ${entry.result} (${entry.by}${entry.run ? ", run" : ""})`;
 }
 
-function brief(work, max = 280) {
-  const clip = (text) => (text.length > max ? `${text.slice(0, max)}…` : text);
-  const lines = [`- ${work.id} [${work.data.status}${work.data.risk === "high" ? ", risk high" : ""}] ${work.data.title}`];
-  const next = (work.sections.get("Next") ?? "").replace(/\s+/g, " ").trim();
-  if (next) lines.push(`  Next: ${clip(next)}`);
-  for (const gap of work.gaps) lines.push(`  Gap ${gap.id} (${gap.state}): ${clip(gap.text)}`);
-  const last = work.log[0];
-  if (last) lines.push(`  Last: ${String(last.at).slice(0, 10)} ${describe(last)}`);
+// UTC instants show to the minute with an explicit label; date-only and
+// offset timestamps are shown as written.
+function showTime(at) {
+  const text = String(at ?? "");
+  return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?Z$/.test(text) ? `${text.slice(0, 16)} UTC` : text;
+}
+
+function instant(at) {
+  const ms = Date.parse(String(at ?? ""));
+  return Number.isNaN(ms) ? 0 : ms;
+}
+
+function entryTitle(entry) {
+  const line = (entry.body ?? "").split("\n").find((l) => l.trim())?.trim() ?? "";
+  return line.length > 160 ? `${line.slice(0, 160)}…` : line;
+}
+
+// Last activity is the newest of any log entry and the WORK.md write time.
+function lastActivity(work) {
+  let best = work.data.updated ?? work.data.created ?? null;
+  for (const entry of work.log) if (instant(entry.at) > instant(best)) best = entry.at;
+  return best;
+}
+
+// "Next set" is the newest entry tagged with the hash of the current Next.
+// A hand edit leaves no such entry, so its time is unknown.
+function nextState(work) {
+  const text = nextText(work);
+  const hash = nextHash(text);
+  const index = text ? work.log.findIndex((e) => e.next === hash) : -1;
+  return { text, hash, set: index === -1 ? null : work.log[index].at, since: index === -1 ? null : index };
+}
+
+async function workFacts(board, work) {
+  const missing = [];
+  for (const repo of work.data.repos ?? ["."]) {
+    try {
+      await stat(path.resolve(board.root, repo));
+    } catch {
+      missing.push(repo);
+    }
+  }
+  return { work, active: lastActivity(work), next: nextState(work), missing };
+}
+
+function headline(facts) {
+  const { work } = facts;
+  const tags = [work.data.status, ...(work.data.risk === "high" ? ["risk high"] : [])].join(", ");
+  const parent = work.data.parent ? ` (parent ${work.data.parent})` : "";
+  return `- ${work.id} [${tags}] ${work.data.title}${parent}`;
+}
+
+function oneLine(facts) {
+  return `${headline(facts)} · active ${showTime(facts.active) || "unknown"}`;
+}
+
+function brief(facts, { latest: withLatest = true } = {}) {
+  const { work, next } = facts;
+  const lines = [headline(facts)];
+  const set = next.set
+    ? `Next set ${showTime(next.set)}, ${next.since} ${next.since === 1 ? "entry" : "entries"} since`
+    : next.text ? "Next set: unknown (edited outside 'catpaw next')" : "Next empty";
+  lines.push(`  Active: ${showTime(facts.active) || "unknown"} · ${set}`);
+  if (next.text.length > NEXT_LIMIT) {
+    lines.push(`  Next: ${next.text.length} characters, over ${NEXT_LIMIT}; not shown. Rewrite it as current state: catpaw next ${work.id} --body-file <f>`);
+  } else if (next.text) {
+    lines.push("  Next:", ...next.text.split("\n").filter((l) => l.trim()).map((l) => `    ${l}`));
+  }
+  const latest = withLatest ? work.log.slice(0, next.since === null ? 3 : Math.min(3, next.since)) : [];
+  if (latest.length) {
+    lines.push("  Latest:", ...latest.map((e) => `    ${showTime(e.at)} ${describe(e)}: ${entryTitle(e)}`));
+  }
+  for (const gap of work.gaps.filter((g) => g.state === "open")) lines.push(`  Gap ${gap.id} (open): ${gap.text}`);
+  const accepted = work.gaps.filter((g) => g.state === "accepted").map((g) => g.id);
+  if (accepted.length) lines.push(`  Accepted gaps: ${accepted.length} (${accepted.join(", ")})`);
+  for (const repo of facts.missing) lines.push(`  Warning: repo '${repo}' not found (removed worktree?)`);
   return lines.join("\n");
 }
 
-function summary(work) {
-  return {
+function byActivity(list) {
+  return list.slice().sort((a, b) => instant(b.active) - instant(a.active) || compareIds(a.work.id, b.work.id));
+}
+
+function summary(work, facts) {
+  const data = {
     id: work.id,
     title: work.data.title,
     status: work.data.status,
@@ -160,6 +241,23 @@ function summary(work) {
     next: work.sections.get("Next") ?? "",
     gaps: work.gaps,
   };
+  if (facts) {
+    Object.assign(data, {
+      lastActivity: facts.active,
+      nextHash: facts.next.hash,
+      nextSet: facts.next.set,
+      entriesSinceNext: facts.next.since,
+      missingRepos: facts.missing,
+    });
+  }
+  return data;
+}
+
+const HOOK_FULL = 5;
+
+function activeFacts(board, works) {
+  const active = works.filter((w) => w.data.status === "open" || w.data.status === "blocked");
+  return Promise.all(active.map((w) => workFacts(board, w)));
 }
 
 async function allWork(board) {
@@ -203,7 +301,9 @@ async function startWork(ctx, board) {
     sections,
   };
   await writeWork(work);
-  await recordEntry(board, work, { at: now(), kind: "note" }, `Started: ${title}`);
+  const first = { at: now(), kind: "note" };
+  if (nextText(work)) first.next = nextHash(nextText(work));
+  await recordEntry(board, work, first, `Started: ${title}`);
   return { text: `Started ${id}: ${title}\n${path.relative(ctx.project, work.files.work)}`, data: summary(work) };
 }
 
@@ -272,32 +372,37 @@ const commands = {
       const work = await load(board, ctx.args[0]);
       const snap = await snapshotFor(board, work);
       const problems = work.data.status === "done" ? auditDone(work) : evaluate(work, snap.id);
-      const recent = work.log.slice(0, 5).map((e) => {
+      const facts = await workFacts(board, work);
+      // Everything since Next was set is what Next does not yet reflect.
+      const count = Math.min(20, Math.max(5, facts.next.since ?? 5));
+      const recent = work.log.slice(0, count).map((e) => {
         const current = e.snapshot === snap.id ? " [current snapshot]" : "";
-        const at = String(e.at);
-        const time = at.endsWith("Z") ? `${at.slice(0, 16)} UTC` : at;
-        return `  ${time} ${describe(e)}${current}: ${e.body.split("\n")[0].slice(0, 160)}`;
+        return `  ${showTime(e.at)} ${describe(e)}${current}: ${entryTitle(e)}`;
       });
       const verdict =
         work.data.status === "done"
           ? problems.length ? "done record violates rules" : "done record consistent"
           : problems.length ? "not finishable" : "finishable";
       const text = [
-        brief(work),
+        brief(facts, { latest: false }),
+        `  Next hash: ${facts.next.hash} (for 'catpaw next ${work.id} --if-unchanged ${facts.next.hash}')`,
         `  Snapshot: ${snap.id} (${snap.detail})`,
         `  Finish: ${verdict}`,
         ...problems.map((p) => `    - ${p}`),
-        "  Recent:",
+        `  Recent (${recent.length} of ${work.log.length}):`,
         ...recent,
         `  Files: ${path.relative(ctx.project, work.files.dir)}/{WORK,LOG}.md`,
       ].join("\n");
-      return { text, data: { ...summary(work), snapshot: snap, problems, log: work.log } };
+      return { text, data: { ...summary(work, facts), snapshot: snap, problems, log: work.log } };
     }
     const works = await allWork(board);
-    const active = works.filter((w) => w.data.status === "open" || w.data.status === "blocked");
+    const active = byActivity(await activeFacts(board, works));
     const counts = Object.fromEntries([...STATUSES].map((s) => [s, works.filter((w) => w.data.status === s).length]));
     const head = `CatPaw: ${active.length} active Work (${counts.done} done, ${counts.dropped} dropped)`;
-    return { text: [head, ...active.map((w) => brief(w))].join("\n"), data: { counts, active: active.map(summary) } };
+    return {
+      text: [head, ...active.map(brief)].join("\n"),
+      data: { counts, active: active.map((f) => summary(f.work, f)) },
+    };
   },
 
   async check(ctx) {
@@ -351,13 +456,48 @@ const commands = {
       if (ran.run.drift) lines.push("  warning: files changed during the run; the result is bound to the snapshot before it");
       if (result !== "passed" && ran.tail) lines.push("  output tail:", ran.tail.replace(/^/gm, "    "));
     }
-    lines.push(verdict);
-    return { text: lines.join("\n"), data: { entry, problems }, exitCode: ran && result !== "passed" ? 1 : 0 };
+    const warnings = await outputWarnings(ctx, board, ctx.options.output ?? []);
+    lines.push(...warnings.map((w) => `  warning: ${w}`), verdict);
+    return { text: lines.join("\n"), data: { entry, problems, warnings }, exitCode: ran && result !== "passed" ? 1 : 0 };
+  },
+
+  async next(ctx) {
+    const board = await openBoard(ctx.project);
+    const text = [ctx.args[1] ?? "", await bodyFrom(ctx.options)].map((t) => t.trim()).filter(Boolean).join("\n\n");
+    need(text, "Next text (argument or --body-file)");
+    return lockBoard(board, async () => {
+      const work = await load(board, ctx.args[0]);
+      const previous = nextText(work);
+      const before = nextHash(previous);
+      const expected = ctx.options.ifUnchanged;
+      if (expected !== undefined && expected !== before) {
+        throw new CatpawError(
+          `${work.id} Next changed since it was read (now ${before}); re-read it with 'catpaw status ${work.id}'.`,
+          "ERR_CONFLICT",
+        );
+      }
+      const hash = nextHash(text);
+      work.sections.set("Next", text);
+      await writeWork(work);
+      const body = !previous
+        ? "Next set."
+        : previous === text
+          ? "Next confirmed as current."
+          : `Next rewritten. Previous Next:\n\n${previous}`;
+      await recordEntry(board, work, { at: now(), kind: "note", next: hash }, body);
+      const lines = [`${work.id} Next set (${hash}); ${previous && previous !== text ? "previous Next kept in LOG.md" : "nothing replaced"}`];
+      if (text.length > NEXT_LIMIT) {
+        lines.push(`  warning: Next is ${text.length} characters, over ${NEXT_LIMIT}; briefs will not show it. Keep only current state.`);
+      }
+      return { text: lines.join("\n"), data: { next: hash, previous: before } };
+    });
   },
 
   async note(ctx) {
     const board = await openBoard(ctx.project);
-    const text = [need(ctx.args[1], "text"), await bodyFrom(ctx.options)].filter(Boolean).join("\n\n");
+    // With only --body-file, the body's first non-empty line is the summary.
+    const text = [ctx.args[1] ?? "", await bodyFrom(ctx.options)].filter((t) => t.trim()).join("\n\n");
+    need(text.trim(), "text (argument or --body-file)");
     return lockBoard(board, async () => {
       const work = await load(board, ctx.args[0]);
       await recordEntry(board, work, { at: now(), kind: "note" }, text);
@@ -426,14 +566,15 @@ const commands = {
       return { text: `CatPaw: .catpaw uses schema ${schema}; preview conversion with 'catpaw convert'.`, data: {} };
     }
     const board = { ...boardPaths(cwd), schema };
-    const works = (await allWork(board)).filter((w) => w.data.status === "open" || w.data.status === "blocked");
-    if (!works.length) return { text: "", data: {} };
-    const shown = works.slice(-10);
+    const active = byActivity(await activeFacts(board, await allWork(board)));
+    if (!active.length) return { text: "", data: {} };
+    const full = active.slice(0, HOOK_FULL);
+    const rest = active.slice(HOOK_FULL);
     const text = [
-      `CatPaw: ${works.length} active Work in ${board.root}. Follow 'catpaw policy'; detail via 'catpaw status <id>'.`,
-      ...shown.map((w) => brief(w, 200)),
-      works.length > shown.length ? `(${works.length - shown.length} older active Work not shown)` : "",
-    ].filter(Boolean).join("\n");
+      `CatPaw: ${active.length} active Work in ${board.root}, most recently active first. Follow 'catpaw policy'; detail via 'catpaw status <id>'.`,
+      ...full.map(brief),
+      ...(rest.length ? [`Other active Work (${rest.length}):`, ...rest.map(oneLine)] : []),
+    ].join("\n");
     return { text, data: {} };
   },
 
@@ -460,6 +601,36 @@ async function setStatus(ctx, status, kind, from) {
     await recordEntry(board, work, { at: now(), kind }, `${status}: ${reason}`);
     return { text: `${work.id} ${status}`, data: summary(work) };
   });
+}
+
+// Ask the repository that contains the file, which may be a nested one.
+async function ignoredByGit(file) {
+  let dir = path.dirname(file);
+  while (!(await stat(dir).then((i) => i.isDirectory(), () => false))) {
+    if (path.dirname(dir) === dir) return false;
+    dir = path.dirname(dir);
+  }
+  return new Promise((resolve) => {
+    const child = spawn("git", ["-C", dir, "check-ignore", "-q", "--", file], { stdio: "ignore" });
+    child.on("error", () => resolve(false));
+    child.on("close", (code) => resolve(code === 0));
+  });
+}
+
+// Evidence that lives outside the project or in an ignored, cleanable
+// directory may be gone when someone audits the Check.
+async function outputWarnings(ctx, board, outputs) {
+  const warnings = [];
+  for (const output of outputs) {
+    const file = path.resolve(ctx.cwd, output);
+    const rel = path.relative(board.root, file);
+    if (rel.startsWith("..") || path.isAbsolute(rel)) {
+      warnings.push(`--output ${output} is outside the project; it may not survive for review`);
+    } else if (!file.startsWith(board.dir + path.sep) && (await ignoredByGit(file))) {
+      warnings.push(`--output ${output} is ignored by Git and may be cleaned up; keep a copy if it is evidence`);
+    }
+  }
+  return warnings;
 }
 
 function quote(arg) {

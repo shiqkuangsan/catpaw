@@ -55,8 +55,7 @@ test("status lifecycle commands log transitions", async () => {
   const kinds = parseLog(await readFile(path.join(dir, ".catpaw/work/W-001/LOG.md"), "utf8")).map((e) => e.kind);
   assert.deepEqual(kinds, ["dropped", "reopened", "blocked", "note"]);
   const status = await run(dir, "status", "W-001");
-  assert.match(status.text, /Last: .* dropped/);
-  assert.match(status.text, /Recent:\n.*dropped: dropped: superseded\n.*reopened: open: answered/);
+  assert.match(status.text, /Recent \(4 of 4\):\n.*dropped: dropped: superseded\n.*reopened: open: answered/);
   assert.deepEqual(status.data.log.map((entry) => entry.kind), kinds);
 });
 
@@ -82,7 +81,7 @@ test("Recent labels UTC instants and preserves date-only and offset timestamps",
   );
   const status = await run(dir, "status", "W-001");
   const lines = status.text.split("\n");
-  const start = lines.indexOf("  Recent:") + 1;
+  const start = lines.findIndex((line) => line.startsWith("  Recent (")) + 1;
   assert.deepEqual(lines.slice(start, start + timestamps.length), [
     "  2026-11-07T16:02 UTC note: entry 0",
     "  2026-11-07T16:01 UTC note: entry 1",
@@ -109,7 +108,7 @@ test("session-start hook prints active Work and stays silent otherwise", async (
   const input = JSON.stringify({ cwd: path.join(dir, ".catpaw") });
   const out = execFileSync("node", [BIN, "hook", "session-start"], { cwd: empty, input, encoding: "utf8" });
   assert.match(out, /CatPaw: 1 active Work/);
-  assert.match(out, /Next: run migration dry-run/);
+  assert.match(out, /Next set .* UTC, 1 entry since\n  Next:\n    run migration dry-run/);
   assert.match(out, /Gap G1 \(open\): prod unverified/);
 });
 

@@ -38,11 +38,13 @@ catpaw init
 catpaw start "Restrict Jira transitions" --risk high --repos .,../jira
 catpaw check W-001 "unit and contract tests" -- npm test
 catpaw check W-001 passed "security review" --independent --actor reviewer
+catpaw next W-001 "Contract tests pass; next: production DingTalk dry-run"
 catpaw gap W-001 add "production DingTalk path not verified"
 catpaw finish W-001
 ```
 
-Hooks inject active Work at session start (Claude Code) and block pushes of
+Hooks inject active Work at session start (Claude Code), most recently active
+first, with when Next was last set and what was recorded since; they also block pushes of
 inconsistent records (Git pre-push). See [src/runtime/README.md](src/runtime/README.md)
 for host integration, board format and schema 2 conversion.
 
