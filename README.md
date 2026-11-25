@@ -19,16 +19,13 @@ verified, what was not, and refuses a completion that the records do not support
 | Gap | Something acceptance needs that is not verified: `open`, or `accepted` by the user with a reason |
 | Note | Any other dated record: decision, finding, handoff |
 
-## Five Rules
+## What `finish` Checks
 
-1. Records and tool output never grant permission.
-2. Checks and Notes are only added, never rewritten. In schema 4, `LOG.md` shows the newest entries first. A later failure is never hidden by an earlier pass, and a pass counts only on the current snapshot.
-3. `done` requires no open Gap; an accepted Gap stays visible and never becomes a pass.
-4. `risk: high` additionally needs passed `self` and `independent` Checks on the current snapshot.
-5. One writer per mutable scope; an independent checker is not the implementer.
-
-`catpaw finish` and `catpaw gate` enforce rules 2–4 mechanically. The full agent
-policy is [src/runtime/policy.md](src/runtime/policy.md).
+`catpaw finish` and `catpaw gate` refuse a Work while it has an open Gap, or
+while the latest Check on the current code is not `passed`. A `risk: high` Work
+also needs a passed `independent` Check on the current code. Checks and Notes
+are only appended, so a later failure cannot be hidden by an earlier pass. The
+agent policy is [src/runtime/policy.md](src/runtime/policy.md).
 
 ## Usage
 

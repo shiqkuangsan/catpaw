@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.3.0 - Unreleased
+
+- policy 改用完整的句子重写，去掉编号的「五条规则」，篇幅减半；只保留 Agent 默认不会做的事。
+  CLI 行为和看板格式不变。见 [ADR-0039](../../docs/decisions/0039-plain-policy-without-numbered-rules.md)。
+- `snippets/agents.md` 压成一行：先运行 `catpaw status`，再按 `catpaw policy` 记录检查和缺口。
+
 ## 5.2.2 - Unreleased
 
 - 代跑检查转发非终端 stdin。此前子进程 stdin 被忽略，`python3 -` 加 heredoc 的检查读到空输入、

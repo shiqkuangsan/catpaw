@@ -132,7 +132,7 @@ test("binary exit codes: 1 for rule violations, 2 for errors", async () => {
 
 test("policy and help are available", async () => {
   const dir = await tempDir();
-  assert.match((await run(dir, "policy")).text, /五条规则/);
+  assert.match((await run(dir, "policy")).text, /CatPaw Policy/);
   assert.match((await run(dir, "--help")).text, /catpaw <command>/);
   assert.match((await run(dir, "--version")).text, /^\d+\.\d+\.\d+$/);
 });
