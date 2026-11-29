@@ -45,7 +45,7 @@ npm install -g /path/to/catpaw
 写入时若能识别宿主会话（`CLAUDE_CODE_SESSION_ID` 或 `CODEX_THREAD_ID`），记录带 `session`
 （`claude:`/`codex:` 加会话 id 的 12 位 sha256，不存原值）。建 Work 的 Note 带 `started`。
 `approve` 写入的 Check 为 `by: independent`、`actor: human`、`attest: human`。`finish` 写入的 done 带
-`review: 1`；没有该字段的旧 done 按旧规则 4 审计（只要求通过的 independent Check）。
+`review: 1`；没有该字段的旧 done 按旧的高风险规则审计（只要求通过的 independent Check）。
 
 risk high 的复核：当前 snapshot 上最近一条合格复核必须是 passed。合格复核是 `attest: human`，或
 `session` 存在且不属于实现者会话的 independent Check；实现者会话是写过 `started` Note、self Check、

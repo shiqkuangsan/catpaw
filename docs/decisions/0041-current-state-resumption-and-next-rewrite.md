@@ -1,6 +1,8 @@
-# ADR-0039: Current-State Resumption And Next Rewrite
+# ADR-0041: Current-State Resumption And Next Rewrite
 
 Status: Accepted
+
+Renumbered from ADR-0039 when merged with the parallel ADR-0039 (plain policy) from origin/main.
 
 Date: 2026-11-13
 

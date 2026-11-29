@@ -2,6 +2,8 @@
 
 ## 5.4.0 - Unreleased
 
+### 复核
+
 risk high 的复核必须来自实现者之外的一方。见
 [ADR-0040](../../docs/decisions/0040-risk-high-review-needs-another-session-or-a-person.md)。
 
@@ -16,10 +18,10 @@ risk high 的复核必须来自实现者之外的一方。见
 
 需要的操作：重装后，需要人工复核时请用户在自己的终端运行 `catpaw approve <id>`。
 
-## 5.3.0 - Unreleased
+### 续接与 Next
 
 续接摘要改为展示当前状态与其新鲜度，Next 可整体重写且不丢历史。见
-[ADR-0039](../../docs/decisions/0039-current-state-resumption-and-next-rewrite.md)。
+[ADR-0041](../../docs/decisions/0041-current-state-resumption-and-next-rewrite.md)。
 
 - hook 和 `status`：按最近活动排序；每个 Work 显示最近活动时间、Next 设定时间与此后新增条数、最近 1–3 条记录标题。
   Next 不超过 1200 字时完整显示（不再截断，避免截掉“do NOT merge”这类内容），更长的不显示正文、只提示重写。
@@ -36,6 +38,12 @@ risk high 的复核必须来自实现者之外的一方。见
 - policy：Next 是重写的当前状态，不是日志；Decisions 只放带日期的长期约定，用户决定附原话，被推翻的标“已取代”；
   交接写进 Note 正文；上下文压缩后继续也算续接；Check 摘要、文档、commit message 中的未覆盖边角
   和会话留下的长期副作用都记为 Gap。
+
+## 5.3.0 - Unreleased
+
+- policy 改用完整的句子重写，去掉编号的「五条规则」，篇幅减半；只保留 Agent 默认不会做的事。
+  CLI 行为和看板格式不变。见 [ADR-0039](../../docs/decisions/0039-plain-policy-without-numbered-rules.md)。
+- `snippets/agents.md` 压成一行：先运行 `catpaw status`，再按 `catpaw policy` 记录检查和缺口。
 
 ## 5.2.2 - Unreleased
 

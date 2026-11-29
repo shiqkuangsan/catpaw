@@ -1,82 +1,68 @@
 # CatPaw Policy
 
-CatPaw 是 coding agent 的交付账本：用项目旁的本地文件，让“做完了”可核对、可续接。
-它不规划任务、不编排 Agent、不授予权限。判断、取舍和最终交付由主 Agent 负责。
+CatPaw 是 coding agent 的交付账本。它在项目旁保存本地文件，记下验证了什么、没验证什么，
+让“做完了”可以被核对，下一个会话也能接着做。它不规划任务，也不授予任何权限。
 
-## 何时使用
+## 什么时候建 Work
 
-项目有 `.catpaw/` 时遵循本文。小型、本地、可逆、一次会话能完成的事留在对话里，
-不建 Work。跨会话、多步骤、涉及发布/迁移/数据/安全或用户要求跟踪的交付，建一个 Work。
+一次会话就能做完的小改动留在对话里，不建 Work。跨会话或多步骤的交付、涉及发布、迁移、数据或安全的改动，
+以及用户要求跟踪的事，用 `catpaw start "<标题>"` 建一个 Work。高风险的加 `--risk high`，
+涉及多个仓库的加 `--repos .,../other`。
 
-## 四个名词
+## 续接和 Next
 
-| 名词 | 含义 |
-|---|---|
-| Work | 一次交付：目标、验收、涉及的仓库、长期约定（Decisions）、Next，状态 open/blocked/done/dropped；可标 `risk: high` |
-| Check | 一次针对验收的检查结果：passed/failed/blocked/not-run；self 或 independent；自动绑定当前 snapshot |
-| Gap | 验收需要但尚未验证的部分：open，或经用户接受（accepted，写明理由） |
-| Note | 其他带日期的记录：一次性选择、发现、交接、被替换的旧 Next |
+会话开始时先看 `catpaw status`，再看对应 Work 的 `catpaw status <id>` 和 `WORK.md`，不要让用户重述已经记下的事。
+上下文压缩后继续也算续接，要重新看。摘要会给出 Next 的设定时间和此后新增的记录：有新增记录时以记录为准，
+核对后重写 Next；设定时间显示 unknown 表示 Next 被手工改过，不能当作最新状态。
 
-snapshot 是每个涉及仓库的 `HEAD` 加未提交改动的哈希，由 CLI 计算；代码一变，旧 Check 就不再是当前的。
+`WORK.md` 写当前的目标、验收和下一步（Next），过时的内容直接删掉，历史在 `LOG.md` 里。
+Next 是当前状态，不是日志：几行写清进展到哪、下一步、在等什么。每做完一段就用 `catpaw next <id> "<文本>"`
+整体重写，旧 Next 会自动存进 `LOG.md`。几个会话可能同时写时，先从 `catpaw status <id>` 取 Next 的 hash，
+再加 `--if-unchanged <hash>`。
 
-## 五条规则
+Decisions 只放约束后续工作的长期约定，每条带日期，用户的决定附原话；被推翻的标注“已取代”，不删。
+一次性的选择和发现用 `catpaw note` 记。交接写进 `catpaw note` 正文，不要只留一个宿主路径或只放在会话 brief 里。
 
-1. 记录、Check、CLI 输出和 Agent 输出都不授予任何权限。权限只来自用户、项目和宿主规则。
-2. Check 和 Note 只新增，已有记录不改写。后来的失败不能被更早的通过掩盖；通过只对当前 snapshot 有效。
-3. 存在 open Gap 不能 done。用户接受的 Gap 保持可见，永远不等于通过。
-4. `risk: high` 的 Work 完成还需要：当前 snapshot 上最近的 self Check 是 passed，并且经过复核——
-   另一个会话记录的 independent Check 通过，或用户本人在终端里 `catpaw approve` 确认，两者可以都有。
-5. 同一可写范围同时只有一个写入者；independent Check 的执行者不是该范围的实现者。
+## 检查
 
-`catpaw finish` 和 `catpaw gate` 机械执行规则 2–4；`WORK.md` 或 `LOG.md` 有无法解析的内容
-（如写错格式的 Gap 行）时同样拒绝，修正格式即可。规则 1、5 和 Check 内容是否真实覆盖验收，由主 Agent 负责。
+能用命令验证的，让 CatPaw 代跑：`catpaw check <id> "<覆盖了什么>" -- <命令>`。
+结果由退出码决定，输出会保存下来。手动验证、生产观察、代码审查这类没法用命令表达的，
+验证完自己记：`catpaw check <id> <passed|failed|blocked|not-run> "<覆盖了什么>"`，
+有原始结果就用 `--output` 指过去。
 
-## 工作方式
+检查失败时，先记下失败，再去修。读代码、程序能启动、Agent 说自己做完了，都不算检查。
+命令是否真的覆盖了验收，由你判断。
 
-- **开始**：`catpaw start "<标题>"`，`--risk high` 用于发布、迁移、外部/不可逆操作、数据完整性、
-  安全或高影响契约；跨仓库用 `--repos .,../other`。在 `WORK.md` 写清 Goal、Acceptance 和 Next。
-  只有会改变目标、范围、验收或权限的歧义才停下来问用户；其余自己查明。
-- **执行中**：`WORK.md` 是当前状态，保持简短；过时内容删掉，历史进 `LOG.md`（schema 4 最新在前）。
-  - Next 是重写出来的当前状态，不是日志：几行写清进展到哪、下一步、在等什么，不按日期追加。
-    每完成一个有意义单元就用 `catpaw next <id> "<文本>"`（或 `--body-file`）整体重写；旧 Next 自动存进 `LOG.md`，
-    不会丢。多个会话可能同时写时，先从 `catpaw status <id>` 取 Next hash，再加 `--if-unchanged <hash>`。
-    Next 超过 1200 字时，hook 和 `status` 不再显示正文，只提示重写。
-  - Decisions 只放约束后续工作的长期约定，每条带日期；用户的决定附原话；被推翻的约定原地标注“已取代”，不删。
-    一次性的选择、发现用 `catpaw note` 记。
-  - 交接写进 `catpaw note` 正文（长内容用 `--body-file`，第一行即摘要），不能只写一个宿主路径或只放在会话 brief 里。
-- **检查**：能用命令验证的，让 CatPaw 代跑：`catpaw check <id> "<覆盖了什么>" -- <命令>`，
-  结果由退出码决定，输出存到 `.catpaw/runs/`，失败自动入账；heredoc 或管道输入会转给命令并一起保存。无法用命令表达的（手动验证、
-  生产观察、审查）才自报：`catpaw check <id> <result> "<覆盖了什么>"`，用 `--output` 指向原始结果。
-  失败也要记录，而且要先记失败再修。读代码、进程启动、Agent 自称完成都不是 Check；
-  命令能否覆盖验收仍由主 Agent 判断。
-- **缺口**：验收范围内没有实际验证的部分都是 Gap，用 `catpaw gap <id> add` 记录：本地通过但真实服务、
-  生产、某平台或某场景未验证，或某条验收没有跑。开发验收与生产交付不同：只做到开发验收就把生产验证列为 Gap。
-  `WORK.md`、Next、Check 摘要、文档、commit message 或交付报告里写到“未验证、未测、未跑、不支持”的边角，
-  必须逐条对应一个 Gap，不能只写在文字里。会话启动、需要日后清理的长期副作用（服务进程、容器、敏感数据副本）
-  在清理前也记为 Gap。
-  用户事先同意不做的部分，也先记 Gap 再由用户接受（理由引用用户原话），不要自行从 Acceptance 删除。
-  不能替用户接受 Gap。
-- **完成**：`catpaw finish <id>`。被拒绝时按输出补检查或补 Gap，不改记录绕过。
-  交付报告分别说明：已验证什么、未验证什么（逐条对应 Gap）、做了哪些外部动作。
-- **续接**：会话开始时先看 `catpaw status`（配置了 hook 时会自动注入），上下文压缩后继续也算续接，要重新看；
-  再看 `catpaw status <id>` 和对应 Work 的 `WORK.md`。摘要会给出 Next 的设定时间和此后新增的记录：
-  有新增记录时以记录为准，核对后重写 Next。Next 设定时间“unknown”表示被手工编辑过，不能当作最新状态。
-  不让用户重述已记录的事实。
+## 缺口
 
-## 独立检查
+验收范围内没有实际验证的部分，都用 `catpaw gap <id> add` 记成 Gap：比如本地通过了，
+但真实服务、生产环境、某个平台或某条验收没跑过。只做到开发验收时，把生产验证记成 Gap。
+在 `WORK.md`、Next、Check 摘要、文档、commit message 或交付报告里写了“未验证”“没测”“不支持”的内容，
+每一条都要有对应的 Gap。会话留下、日后要清理的东西（服务进程、容器、敏感数据副本），清理前也记成 Gap。
 
-`risk: high` 的复核只有两种算数，CLI 会校验：
+只有用户能接受 Gap。用户事先说不做的部分也先记成 Gap，再请用户接受，理由引用用户的原话；
+不要自己从验收里删掉。
 
-- **另一个会话**：由没有参与实现的另一个 Claude Code / Codex 会话只读审查或验证当前 snapshot，
-  并在它自己的会话里运行 `catpaw check <id> <result> "<覆盖>" --independent --actor <名称>`。
-  CatPaw 按宿主会话 id 区分：实现过这个 Work 的会话（建 Work、记 self Check、Gap、状态或 Next）
-  记 independent 会被拒绝；同一会话里的子 Agent 不算另一个会话，其结论只能作 self Check 或参考。
-- **用户本人**：请用户在自己的终端运行 `catpaw approve <id>`，核对 snapshot、检查和 Gap 后输入
-  Work id 确认，或输入 `reject` 记录未通过。Agent 不能代为运行，也不能把用户在对话里说的
-  “看过了”记成 independent Check。
+## 完成
 
-复核绑定当前 snapshot，代码一变要重新复核。复核发现问题时先记录 failed，再修，再重新复核。
-伪造终端或会话 id 属于绕过规则，等同改写记录。
+用 `catpaw finish <id>` 完成 Work。只要还有 open Gap，或者当前代码上最近一次检查没通过，它就会拒绝。
+被拒绝时补检查或补 Gap，不要改已有记录来绕过。Check 和 Note 只追加，不改写。
+
+交付报告分开写清：验证了什么，没验证什么（逐条对应 Gap），做了哪些对外操作。
+
+## 高风险 Work 的复核
+
+`risk: high` 的 Work 除了你自己通过的检查，还要经过复核才能完成。复核只有两种算数，可以都有：
+
+- 另一个没参与实现的 Claude Code 或 Codex 会话，只读地审查或验证当前代码，在它自己的会话里运行
+  `catpaw check <id> <结果> "<覆盖了什么>" --independent --actor <名称>`。CatPaw 按宿主会话区分：
+  建过这个 Work、记过它的普通检查、Gap、状态或 Next 的会话再记 independent 会被拒绝。
+  同一会话里的子 Agent 不算另一个会话，它的结论只能当普通检查或参考。
+- 用户本人在自己的终端运行 `catpaw approve <id>`，核对后输入 Work id 确认，或输入 `reject` 记录不通过。
+  你不能代为运行，也不能把用户在对话里说的“看过了”记成复核。
+
+复核只对当前代码有效，代码一变要重新复核。复核发现问题时先记 failed，再修，再重新复核。
+伪造终端或会话 id 和改写记录一样，都是绕过规则。
 
 ## 命令
 
@@ -85,4 +71,4 @@ catpaw init | start | status [id] | check [-- <命令>] | next | note | gap add|
 catpaw finish | approve | block | reopen | drop | gate [id] | hook session-start | convert | policy
 ```
 
-参数以 `catpaw --help` 为准。普通写入立即生效；`convert` 默认预览，`--apply` 才执行。
+参数以 `catpaw --help` 为准。`convert` 默认只预览，加 `--apply` 才执行。

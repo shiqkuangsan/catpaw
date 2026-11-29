@@ -17,16 +17,12 @@ CatPaw 是 coding agent 的交付账本：在项目旁保存本地文件，让 a
 | Gap | 验收需要但尚未验证的部分：open，或经用户接受（accepted，写明理由） |
 | Note | 其他带日期的记录：决定、发现、交接 |
 
-## 五条规则
+## `finish` 检查什么
 
-1. 记录和工具输出不授予任何权限。
-2. Check 和 Note 只新增，已有记录不改写；schema 4 的 `LOG.md` 最新在前。后来的失败不能被更早的通过掩盖，通过只对当前 snapshot 有效。
-3. 有 open Gap 不能 done；被接受的 Gap 保持可见，永远不等于通过。
-4. `risk: high` 还需要当前 snapshot 上通过的 self Check，以及复核：另一个会话记录并通过的 independent Check，或你本人在终端里 `catpaw approve`。
-5. 同一可写范围只有一个写入者；独立检查者不是实现者。
-
-`catpaw finish` 和 `catpaw gate` 机械执行规则 2–4。完整的 Agent 规则见
-[src/runtime/policy.md](src/runtime/policy.md)。
+Work 还有 open Gap，或者当前代码上最近一次 Check 没通过时，`catpaw finish` 和 `catpaw gate` 会拒绝。
+`risk: high` 的 Work 还需要当前代码上的复核：另一个 Claude Code 或 Codex 会话记录并通过的 independent Check，
+或你本人在终端里运行 `catpaw approve`。Check 和 Note 只追加，所以后来的失败不会被更早的通过掩盖。
+Agent 规则见 [src/runtime/policy.md](src/runtime/policy.md)。
 
 ## 使用
 
