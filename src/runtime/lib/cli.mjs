@@ -30,7 +30,7 @@ import {
 } from "./board.mjs";
 import { convertBoard } from "./convert.mjs";
 import { addEntry, RESULTS } from "./log.mjs";
-import { auditDone, evaluate, hostSession, implementerSessions, REVIEW_HINT } from "./rules.mjs";
+import { auditDone, evaluate } from "./rules.mjs";
 import { takeSnapshot } from "./snapshot.mjs";
 
 const RUNTIME = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -61,8 +61,8 @@ Usage: catpaw <command> [args] [--project <path>] [--json]
   gap <id> close <G#> <how>             Gap resolved
   finish <id> [summary]                 Mark done if the rules hold
   approve <id> --quote <user's words>   Record the user's explicit approval to
-                                        finish risk high Work without another
-                                        session's review, with their words
+                                        finish risk high Work without review,
+                                        with their words
   block <id> <reason> | reopen <id> <reason> | drop <id> <reason>
   gate [<id>]                           Exit 1 on rule violations (pre-push, CI)
   hook session-start                    Brief for host SessionStart hooks
@@ -272,14 +272,11 @@ async function allWork(board) {
   return works;
 }
 
-// Every write carries the host session it came from, so risk high review can
-// tell an implementer from a reviewer. Callers keep the returned entry in
-// memory so a verdict printed right after a write sees the same record.
+// Callers keep the returned entry in memory so a verdict printed right after a
+// write sees the same record finish will see.
 async function recordEntry(ctx, board, work, entry, body) {
-  const session = hostSession(ctx.env);
-  const stamped = session ? { ...entry, session } : entry;
-  await addEntry(work.files.log, stamped, body, board.schema === SCHEMA);
-  return stamped;
+  await addEntry(work.files.log, entry, body, board.schema === SCHEMA);
+  return entry;
 }
 
 async function startWork(ctx, board) {
@@ -312,7 +309,7 @@ async function startWork(ctx, board) {
     sections,
   };
   await writeWork(work);
-  const first = { at: now(), kind: "note", started: true };
+  const first = { at: now(), kind: "note" };
   if (nextText(work)) first.next = nextHash(nextText(work));
   await recordEntry(ctx, board, work, first, `Started: ${title}`);
   return { text: `Started ${id}: ${title}\n${path.relative(ctx.project, work.files.work)}`, data: summary(work) };
@@ -362,25 +359,8 @@ async function finishWork(ctx, board) {
   }
   work.data.status = "done";
   await writeWork(work);
-  await recordEntry(ctx, board, work, { at: now(), kind: "done", snapshot: snap.id, repos: snap.detail, review: 1 }, ctx.args[1] ?? "");
+  await recordEntry(ctx, board, work, { at: now(), kind: "done", snapshot: snap.id, repos: snap.detail }, ctx.args[1] ?? "");
   return { text: `${work.id} done on snapshot ${snap.id}`, data: { snapshot: snap } };
-}
-
-// An implementer cannot review its own Work. Without a host session id the
-// check is kept but cannot satisfy risk high review.
-function independentGuard(ctx, work) {
-  const session = hostSession(ctx.env);
-  if (!session) {
-    return `no host session id here, so this independent check does not count as risk high review (${REVIEW_HINT})`;
-  }
-  if (implementerSessions(work).has(session)) {
-    throw new CatpawError(
-      `${work.id}: this session implemented the Work, so it cannot record an independent check. ` +
-        `Use ${REVIEW_HINT.replace("<id>", work.id)}.`,
-      "ERR_RULES",
-    );
-  }
-  return null;
 }
 
 const commands = {
@@ -437,7 +417,6 @@ const commands = {
     const board = await openBoard(ctx.project);
     const command = ctx.options.command;
     let work = await load(board, ctx.args[0]);
-    const reviewWarning = ctx.options.independent ? independentGuard(ctx, work) : null;
     let result;
     let text;
     let ran = null;
@@ -474,9 +453,9 @@ const commands = {
     const current = ran?.after ?? snap;
     const { problems, recorded } = await lockBoard(board, async () => {
       work = await load(board, work.id);
-      const stamped = await recordEntry(ctx, board, work, entry, body);
-      work.log.unshift(stamped);
-      return { problems: evaluate(work, current.id), recorded: stamped };
+      const written = await recordEntry(ctx, board, work, entry, body);
+      work.log.unshift(written);
+      return { problems: evaluate(work, current.id), recorded: written };
     });
     const verdict = problems.length ? `not finishable:\n${problems.map((p) => `  - ${p}`).join("\n")}` : "finishable";
     const lines = [`${work.id} ${describe(entry)} on ${snap.id}`];
@@ -486,7 +465,6 @@ const commands = {
       if (result !== "passed" && ran.tail) lines.push("  output tail:", ran.tail.replace(/^/gm, "    "));
     }
     const warnings = await outputWarnings(ctx, board, ctx.options.output ?? []);
-    if (reviewWarning) warnings.unshift(reviewWarning);
     lines.push(...warnings.map((w) => `  warning: ${w}`), verdict);
     return { text: lines.join("\n"), data: { entry: recorded, problems, warnings }, exitCode: ran && result !== "passed" ? 1 : 0 };
   },
@@ -557,12 +535,12 @@ const commands = {
       }
       const snap = await snapshotFor(board, work);
       const entry = { at: now(), kind: "check", result: "passed", by: "independent", actor: "user", attest: "user", quote, snapshot: snap.id, repos: snap.detail };
-      const body = `User approved finishing without another session's review. User's words: "${quote}"`;
-      const stamped = await recordEntry(ctx, board, work, entry, body);
-      work.log.unshift(stamped);
+      const body = `User approved finishing without review. User's words: "${quote}"`;
+      const written = await recordEntry(ctx, board, work, entry, body);
+      work.log.unshift(written);
       const problems = evaluate(work, snap.id);
       const verdict = problems.length ? `not finishable:\n${problems.map((p) => `  - ${p}`).join("\n")}` : "finishable";
-      return { text: `${work.id} ${describe(stamped)} on ${snap.id}\n${verdict}`, data: { entry: stamped, problems } };
+      return { text: `${work.id} ${describe(written)} on ${snap.id}\n${verdict}`, data: { entry: written, problems } };
     });
   },
 
@@ -785,7 +763,6 @@ export async function main(
   argv,
   {
     cwd = process.cwd(),
-    env = process.env,
   } = {},
 ) {
   const { positional, options } = parseArgs(argv);
@@ -799,6 +776,6 @@ export async function main(
   const project = options.project
     ? path.resolve(cwd, options.project)
     : name === "init" ? path.resolve(cwd) : await resolveProject(cwd);
-  const result = await command({ project, cwd: path.resolve(cwd), env, args, options });
+  const result = await command({ project, cwd: path.resolve(cwd), args, options });
   return { exitCode: 0, ...result, json: Boolean(options.json) };
 }

@@ -1,6 +1,6 @@
 # ADR-0042: User Approval By Quote Instead Of Terminal
 
-Status: Accepted
+Status: Accepted; session enforcement removed by ADR-0044
 
 Date: 2026-11-29
 

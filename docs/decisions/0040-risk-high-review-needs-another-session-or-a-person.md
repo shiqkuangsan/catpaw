@@ -1,6 +1,6 @@
 # ADR-0040: Risk High Review Needs Another Session Or A Person
 
-Status: Accepted; approval part superseded by ADR-0042
+Status: Superseded by ADR-0042 (approval) and ADR-0044 (session enforcement)
 
 Date: 2026-11-29
 

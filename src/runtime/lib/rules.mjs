@@ -1,6 +1,5 @@
 // Completion rules 2–4 from ADR-0035, evaluated against one snapshot.
 
-import { createHash } from "node:crypto";
 import { GAP_LINE, RISKS, STATUSES } from "./board.mjs";
 import { BY, KINDS, RESULTS } from "./log.mjs";
 
@@ -10,44 +9,8 @@ function latestDecisive(checks, by) {
   return checks.find((c) => c.by === by && DECISIVE.has(c.result)) ?? null;
 }
 
-const HOST_SESSIONS = [
-  ["claude", "CLAUDE_CODE_SESSION_ID"],
-  ["codex", "CODEX_THREAD_ID"],
-];
-
-// The host session a command runs in, hashed so boards never store raw ids.
-export function hostSession(env) {
-  for (const [host, name] of HOST_SESSIONS) {
-    if (env[name]) return `${host}:${createHash("sha256").update(env[name]).digest("hex").slice(0, 12)}`;
-  }
-  return null;
-}
-
-// Sessions that worked on the Work: started it, recorded self checks, Gaps,
-// status changes or Next rewrites. Plain notes and independent checks do not
-// make a session an implementer.
-export function implementerSessions(work) {
-  const sessions = new Set();
-  for (const e of work.log) {
-    if (!e.session) continue;
-    const reviewing = e.kind === "check" && e.by === "independent";
-    const noting = e.kind === "note" && !e.started && !e.next;
-    if (!reviewing && !noting) sessions.add(e.session);
-  }
-  return sessions;
-}
-
-// A review the CLI can tell came from someone other than the implementer: the
-// user's quoted approval (or a 5.4.0 terminal approval), or a host session that
-// never implemented.
-export function qualifiedReview(check, implementers) {
-  if (check.by !== "independent") return false;
-  if (check.attest === "user" || check.attest === "human") return true;
-  return Boolean(check.session) && !implementers.has(check.session);
-}
-
 export const REVIEW_HINT =
-  "a passed independent check from another session, or 'catpaw approve <id> --quote \"<user's words>\"' when the user explicitly approves finishing without one";
+  "a passed independent check by another Agent or a sub-agent that did not implement it, or 'catpaw approve <id> --quote \"<user's words>\"' when the user explicitly approves finishing without review";
 
 // WORK.md is hand-editable. Anything the rules cannot read must block
 // completion instead of being skipped, or a mistyped Gap would vanish.
@@ -79,8 +42,7 @@ export function formatProblems(work) {
   return problems;
 }
 
-// legacy: done records written before review qualification use the old rule 4.
-export function evaluate(work, snapshotId, { legacy = false } = {}) {
+export function evaluate(work, snapshotId) {
   const problems = formatProblems(work);
   for (const gap of work.gaps) {
     if (gap.state === "open") problems.push(`open gap ${gap.id}: ${gap.text}`);
@@ -94,14 +56,7 @@ export function evaluate(work, snapshotId, { legacy = false } = {}) {
   }
   if (work.data.risk === "high") {
     if (!latestDecisive(checks, "self")) problems.push("risk high needs a passed self check on this snapshot");
-    if (legacy) {
-      if (!latestDecisive(checks, "independent")) problems.push("risk high needs a passed independent check on this snapshot");
-    } else {
-      const implementers = implementerSessions(work);
-      const review = checks.find((c) => DECISIVE.has(c.result) && qualifiedReview(c, implementers));
-      if (!review) problems.push(`risk high needs review on this snapshot: ${REVIEW_HINT}`);
-      else if (review.result !== "passed") problems.push(`latest review on this snapshot is ${review.result} (${review.at})`);
-    }
+    if (!latestDecisive(checks, "independent")) problems.push(`risk high needs review on this snapshot: ${REVIEW_HINT}`);
   }
   return problems;
 }
@@ -113,5 +68,5 @@ export function auditDone(work) {
   const done = work.log.find((e) => e.kind === "done");
   if (!done) return ["status is done without a finish record"];
   if (done.imported) return formatProblems(work);
-  return evaluate(work, done.snapshot, { legacy: !done.review });
+  return evaluate(work, done.snapshot);
 }

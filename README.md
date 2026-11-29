@@ -23,9 +23,9 @@ verified, what was not, and refuses a completion that the records do not support
 
 `catpaw finish` and `catpaw gate` refuse a Work while it has an open Gap, or
 while the latest Check on the current code is not `passed`. A `risk: high` Work
-also needs a review on the current code: a passed `independent` Check recorded
-by another Claude Code or Codex session, or your explicit approval, which the
-Agent records with your words (`catpaw approve <id> --quote`). Checks and Notes
+also needs a review on the current code: a passed `independent` Check from
+another Agent or a sub-agent, or your explicit approval, which the Agent
+records with your words (`catpaw approve <id> --quote`). Checks and Notes
 are only appended, so a later failure cannot be hidden by an earlier pass. The
 agent policy is [src/runtime/policy.md](src/runtime/policy.md).
 
@@ -36,7 +36,7 @@ npm install -g /path/to/catpaw
 catpaw init
 catpaw start "Restrict Jira transitions" --risk high --repos .,../jira
 catpaw check W-001 "unit and contract tests" -- npm test
-catpaw check W-001 passed "security review" --independent --actor reviewer   # run in another session
+catpaw check W-001 passed "security review" --independent --actor reviewer   # by another agent or sub-agent
 catpaw approve W-001 --quote "ship it, no review needed"                     # or: your explicit approval
 catpaw next W-001 "Contract tests pass; next: production DingTalk dry-run"
 catpaw gap W-001 add "production DingTalk path not verified"

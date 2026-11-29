@@ -1,6 +1,6 @@
 {
   "name": "catpaw",
-  "version": "5.5.0",
+  "version": "5.6.0",
   "description": "Delivery ledger for coding agents",
   "private": true,
   "type": "module",

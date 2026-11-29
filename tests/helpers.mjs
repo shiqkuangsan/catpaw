@@ -29,26 +29,13 @@ export async function project(files) {
   return dir;
 }
 
-// Commands run as one implementer session unless a test says otherwise, so the
-// host session of whoever runs the suite never leaks in.
-export const IMPLEMENTER = { CLAUDE_CODE_SESSION_ID: "implementer-session" };
-export const REVIEWER = { CODEX_THREAD_ID: "reviewer-thread" };
-
 export async function run(cwd, ...argv) {
-  return main(argv, { cwd, env: IMPLEMENTER });
-}
-
-export async function runAs(env, cwd, ...argv) {
-  return main(argv, { cwd, env });
-}
-
-export async function review(cwd, ...argv) {
-  return runAs(REVIEWER, cwd, ...argv);
+  return main(argv, { cwd });
 }
 
 export async function runError(cwd, ...argv) {
   try {
-    await main(argv, { cwd, env: IMPLEMENTER });
+    await main(argv, { cwd });
   } catch (error) {
     return error;
   }

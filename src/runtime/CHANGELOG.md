@@ -1,5 +1,15 @@
 # Changelog
 
+## 5.6.0 - Unreleased
+
+CatPaw 不再区分会话：复核者不能是实现者，这一点改为由 policy 口头约束，子 Agent 复核也算。见
+[ADR-0044](../../docs/decisions/0044-review-is-a-policy-rule-not-session-enforcement.md)。
+
+- risk high 完成需要：通过的 self Check，加上当前 snapshot 上最近一条通过的 independent Check（另一个 Agent 或子 Agent
+  复核后记录），或用户用 `approve --quote` 放行。
+- 移除会话标记 `session`、`started`、`review` 字段，以及“实现者会话不能记 independent”的拒绝；旧记录仍可读，不再参与判断。
+- 保留 `approve --quote`、`check` 结论修复和写锁修复。
+
 ## 5.5.0 - Unreleased
 
 risk high 的复核默认由另一个会话完成，用户也可以在对话里明确放行，不再要求用户在终端确认。见

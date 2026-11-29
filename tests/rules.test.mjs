@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
-import { git, gitRepo, project, run, runError, tempDir, review } from "./helpers.mjs";
+import { git, gitRepo, project, run, runError, tempDir } from "./helpers.mjs";
 
 test("normal Work finishes without checks and records the snapshot", async () => {
   const dir = await project();
@@ -45,7 +45,7 @@ test("risk high needs passed self and independent checks on the current snapshot
   await writeFile(path.join(dir, "a.txt"), "b\n");
   await run(dir, "check", "W-001", "passed", "unit tests");
   assert.match((await runError(dir, "finish", "W-001")).message, /needs review on this snapshot/);
-  await review(dir, "check", "W-001", "passed", "review", "--independent", "--actor", "reviewer");
+  await run(dir, "check", "W-001", "passed", "review", "--independent", "--actor", "reviewer");
   await run(dir, "finish", "W-001");
 });
 
@@ -63,7 +63,7 @@ test("changing code makes earlier checks stale", async () => {
   const dir = await project();
   await run(dir, "start", "Release", "--risk", "high");
   await run(dir, "check", "W-001", "passed", "tests");
-  await review(dir, "check", "W-001", "passed", "review", "--independent");
+  await run(dir, "check", "W-001", "passed", "review", "--independent");
   await writeFile(path.join(dir, "a.txt"), "changed after review\n");
   const error = await runError(dir, "finish", "W-001");
   assert.match(error.message, /needs a passed self check/);
@@ -77,7 +77,7 @@ test("board writes do not change the snapshot", async () => {
   await run(dir, "note", "W-001", "decided something");
   await run(dir, "gap", "W-001", "add", "x");
   await run(dir, "gap", "W-001", "close", "G1", "y");
-  await review(dir, "check", "W-001", "passed", "review", "--independent");
+  await run(dir, "check", "W-001", "passed", "review", "--independent");
   await run(dir, "finish", "W-001");
 });
 
@@ -88,7 +88,7 @@ test("snapshots cover sibling repositories", async () => {
   await run(dir, "init");
   await run(dir, "start", "Cross repo", "--risk", "high", "--repos", ".,../lib");
   await run(dir, "check", "W-001", "passed", "tests");
-  await review(dir, "check", "W-001", "passed", "review", "--independent");
+  await run(dir, "check", "W-001", "passed", "review", "--independent");
   await writeFile(path.join(root, "lib", "new.txt"), "untracked\n");
   assert.equal((await runError(dir, "finish", "W-001")).code, "ERR_RULES");
   git(path.join(root, "lib"), "add", "-A");
@@ -104,7 +104,7 @@ test("non-git directories use a content hash", async () => {
   await run(dir, "init");
   await run(dir, "start", "Plain", "--risk", "high");
   await run(dir, "check", "W-001", "passed", "tests");
-  await review(dir, "check", "W-001", "passed", "review", "--independent");
+  await run(dir, "check", "W-001", "passed", "review", "--independent");
   await writeFile(path.join(dir, "a.txt"), "b\n");
   assert.equal((await runError(dir, "finish", "W-001")).code, "ERR_RULES");
 });

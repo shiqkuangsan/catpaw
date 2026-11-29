@@ -42,18 +42,12 @@ npm install -g /path/to/catpaw
 另含 `next`（新 Next 的 12 位 sha256），续接摘要据此给出“Next 设定时间、此后新增 K 条”，手工编辑后显示 unknown；代跑的 Check 另含 `run`
 （`command`、`cwd`、`exit`、`ms`，可选 `signal`，运行中文件变化时有 `drift`）。不要改写已有记录。
 
-写入时若能识别宿主会话（`CLAUDE_CODE_SESSION_ID` 或 `CODEX_THREAD_ID`），记录带 `session`
-（`claude:`/`codex:` 加会话 id 的 12 位 sha256，不存原值）。建 Work 的 Note 带 `started`。
-`approve` 写入的 Check 为 `by: independent`、`actor: user`、`attest: user`，`quote` 是用户原话。`finish` 写入的 done 带
-`review: 1`；没有该字段的旧 done 按旧的高风险规则审计（只要求通过的 independent Check）。
+risk high 完成需要当前 snapshot 上最近的 self Check 和最近的 independent Check 都是 passed。
+independent Check 由另一个 Agent 或子 Agent 复核后记录，CatPaw 不核实复核者身份。
 
-risk high 的复核：当前 snapshot 上最近一条合格复核必须是 passed。合格复核是 `attest: user`（5.4.0 终端确认写入的
-`attest: human` 同样有效），或 `session` 存在且不属于实现者会话的 independent Check；实现者会话是写过 `started` Note、
-self Check、Gap、状态变更或 Next 改写的会话。实现者会话运行 `check --independent` 会被拒绝（exit 1）；
-识别不到会话时照常记录，但不算复核。任何 independent Check 的 failed 都会阻止完成，直到之后有通过的合格复核。
-
-`catpaw approve <id> --quote "<用户原话>"` 记录用户明确放行（不再经另一个会话复核）；没有 `--quote` 或原话为空时拒绝（exit 2）。
-只有 open 的 Work 可以放行，放行绑定当前 snapshot。
+`catpaw approve <id> --quote "<用户原话>"` 记录用户明确放行：写入 `by: independent`、`actor: user`、`attest: user`
+和 `quote` 的 passed Check，绑定当前 snapshot；没有 `--quote` 或原话为空时拒绝（exit 2），只有 open 的 Work 可以放行。
+5.4/5.5 写入的 `session`、`started`、`review` 字段和 `attest: human` 记录仍可读取，不再参与判断。
 
 所有写命令在 `.lock` 下读改写，并发调用不会丢 Gap 或重复分配 id。`finish` 和 `gate` 把
 无法解析的内容视为违规：不合格式的 Gaps 行、重复 Gap 编号、未知 status/risk、
