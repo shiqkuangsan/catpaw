@@ -37,16 +37,17 @@ export function implementerSessions(work) {
   return sessions;
 }
 
-// A review the CLI can tell came from someone other than the implementer: a
-// person confirming at a terminal, or a host session that never implemented.
+// A review the CLI can tell came from someone other than the implementer: the
+// user's quoted approval (or a 5.4.0 terminal approval), or a host session that
+// never implemented.
 export function qualifiedReview(check, implementers) {
   if (check.by !== "independent") return false;
-  if (check.attest === "human") return true;
+  if (check.attest === "user" || check.attest === "human") return true;
   return Boolean(check.session) && !implementers.has(check.session);
 }
 
 export const REVIEW_HINT =
-  "a passed independent check from another session, or 'catpaw approve <id>' run by a person in a terminal";
+  "a passed independent check from another session, or 'catpaw approve <id> --quote \"<user's words>\"' when the user explicitly approves finishing without one";
 
 // WORK.md is hand-editable. Anything the rules cannot read must block
 // completion instead of being skipped, or a mistyped Gap would vanish.

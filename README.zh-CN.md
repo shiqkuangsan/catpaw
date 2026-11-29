@@ -21,7 +21,7 @@ CatPaw 是 coding agent 的交付账本：在项目旁保存本地文件，让 a
 
 Work 还有 open Gap，或者当前代码上最近一次 Check 没通过时，`catpaw finish` 和 `catpaw gate` 会拒绝。
 `risk: high` 的 Work 还需要当前代码上的复核：另一个 Claude Code 或 Codex 会话记录并通过的 independent Check，
-或你本人在终端里运行 `catpaw approve`。Check 和 Note 只追加，所以后来的失败不会被更早的通过掩盖。
+或你明确放行（Agent 用 `catpaw approve <id> --quote` 记下你的原话）。Check 和 Note 只追加，所以后来的失败不会被更早的通过掩盖。
 Agent 规则见 [src/runtime/policy.md](src/runtime/policy.md)。
 
 ## 使用
@@ -32,7 +32,7 @@ catpaw init
 catpaw start "限制 Jira 流转权限" --risk high --repos .,../jira
 catpaw check W-001 "单测与契约测试" -- npm test
 catpaw check W-001 passed "安全审查" --independent --actor reviewer   # 在另一个会话里运行
-catpaw approve W-001                                                # 或者：你本人在终端里确认
+catpaw approve W-001 --quote "不用复核了，直接关"                    # 或者：你明确放行
 catpaw next W-001 "契约测试已通过；下一步：生产钉钉链路试运行"
 catpaw gap W-001 add "生产钉钉链路未验证"
 catpaw finish W-001

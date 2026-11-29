@@ -3,7 +3,6 @@ import { createHash, randomBytes } from "node:crypto";
 import { createWriteStream } from "node:fs";
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
-import { createInterface } from "node:readline/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -61,8 +60,9 @@ Usage: catpaw <command> [args] [--project <path>] [--json]
   gap <id> accept <G#> <reason>         User accepts a gap; it stays visible
   gap <id> close <G#> <how>             Gap resolved
   finish <id> [summary]                 Mark done if the rules hold
-  approve <id>                          A person reviews risk high Work in an
-                                        interactive terminal; Agents cannot
+  approve <id> --quote <user's words>   Record the user's explicit approval to
+                                        finish risk high Work without another
+                                        session's review, with their words
   block <id> <reason> | reopen <id> <reason> | drop <id> <reason>
   gate [<id>]                           Exit 1 on rule violations (pre-push, CI)
   hook session-start                    Brief for host SessionStart hooks
@@ -148,6 +148,7 @@ async function snapshotFor(board, work) {
 function describe(entry) {
   if (entry.kind !== "check") return entry.kind;
   if (entry.attest === "human") return `check ${entry.result} (human review)`;
+  if (entry.attest === "user") return `check ${entry.result} (user approval)`;
   return `check ${entry.result} (${entry.by}${entry.run ? ", run" : ""})`;
 }
 
@@ -271,12 +272,14 @@ async function allWork(board) {
   return works;
 }
 
-// Every write carries the host session it came from, so rule 4 can tell an
-// implementer from a reviewer.
-function recordEntry(ctx, board, work, entry, body) {
+// Every write carries the host session it came from, so risk high review can
+// tell an implementer from a reviewer. Callers keep the returned entry in
+// memory so a verdict printed right after a write sees the same record.
+async function recordEntry(ctx, board, work, entry, body) {
   const session = hostSession(ctx.env);
-  const stamped = session && !entry.attest ? { ...entry, session } : entry;
-  return addEntry(work.files.log, stamped, body, board.schema === SCHEMA);
+  const stamped = session ? { ...entry, session } : entry;
+  await addEntry(work.files.log, stamped, body, board.schema === SCHEMA);
+  return stamped;
 }
 
 async function startWork(ctx, board) {
@@ -469,11 +472,11 @@ const commands = {
     const extra = await bodyFrom(ctx.options);
     const body = [text, ran?.line, extra].filter(Boolean).join("\n\n");
     const current = ran?.after ?? snap;
-    const problems = await lockBoard(board, async () => {
+    const { problems, recorded } = await lockBoard(board, async () => {
       work = await load(board, work.id);
-      await recordEntry(ctx, board, work, entry, body);
-      work.log.unshift(entry);
-      return evaluate(work, current.id);
+      const stamped = await recordEntry(ctx, board, work, entry, body);
+      work.log.unshift(stamped);
+      return { problems: evaluate(work, current.id), recorded: stamped };
     });
     const verdict = problems.length ? `not finishable:\n${problems.map((p) => `  - ${p}`).join("\n")}` : "finishable";
     const lines = [`${work.id} ${describe(entry)} on ${snap.id}`];
@@ -485,7 +488,7 @@ const commands = {
     const warnings = await outputWarnings(ctx, board, ctx.options.output ?? []);
     if (reviewWarning) warnings.unshift(reviewWarning);
     lines.push(...warnings.map((w) => `  warning: ${w}`), verdict);
-    return { text: lines.join("\n"), data: { entry, problems, warnings }, exitCode: ran && result !== "passed" ? 1 : 0 };
+    return { text: lines.join("\n"), data: { entry: recorded, problems, warnings }, exitCode: ran && result !== "passed" ? 1 : 0 };
   },
 
   async next(ctx) {
@@ -542,57 +545,24 @@ const commands = {
     return lockBoard(board, () => finishWork(ctx, board));
   },
 
+  // The user's own words in chat are the approval; the Agent records them.
   async approve(ctx) {
+    const quote = need(ctx.options.quote, "--quote with the user's own words approving this Work").trim();
+    need(quote, "--quote with the user's own words approving this Work");
     const board = await openBoard(ctx.project);
-    const shown = await load(board, ctx.args[0]);
-    if (!ctx.terminal) {
-      throw new CatpawError(
-        `'catpaw approve' records a person's review and needs an interactive terminal. ` +
-          `An Agent cannot run it; ask the user to run 'catpaw approve ${shown.id}' themselves.`,
-        "ERR_STATE",
-      );
-    }
-    if (shown.data.status !== "open") {
-      throw new CatpawError(`${shown.id} is ${shown.data.status}; only open Work can be approved.`, "ERR_STATE");
-    }
-    const snap = await snapshotFor(board, shown);
-    const checks = shown.log.filter((e) => e.kind === "check" && e.snapshot === snap.id).slice(0, 8);
-    const pending = evaluate(shown, snap.id).filter((p) => !p.startsWith("risk high needs review"));
-    ctx.print(
-      [
-        `${shown.id}: ${shown.data.title} [${shown.data.status}${shown.data.risk === "high" ? ", risk high" : ""}]`,
-        `Snapshot: ${snap.id} (${snap.detail})`,
-        "Acceptance:",
-        (shown.sections.get("Acceptance") || "(none)").replace(/^/gm, "  "),
-        "Checks on this snapshot (newest first):",
-        ...(checks.length ? checks.map((c) => `  ${describe(c)}: ${c.body.split("\n")[0].slice(0, 140)}`) : ["  (none)"]),
-        ...(pending.length ? ["Still blocking finish besides review:", ...pending.map((p) => `  - ${p}`)] : []),
-      ].join("\n"),
-    );
-    const answer = (await ctx.prompt(`Type ${shown.id} to approve, 'reject' to record a failed review, anything else to cancel: `)).trim();
-    let result;
-    let body;
-    if (answer === shown.id) {
-      result = "passed";
-      body = "Approved by a person at an interactive terminal.";
-    } else if (answer === "reject") {
-      result = "failed";
-      body = `Rejected by a person at an interactive terminal: ${(await ctx.prompt("Reason: ")).trim() || "(no reason given)"}`;
-    } else {
-      return { text: "Cancelled; nothing recorded.", data: { recorded: false } };
-    }
     return lockBoard(board, async () => {
-      const work = await load(board, shown.id);
-      const now2 = await snapshotFor(board, work);
-      if (now2.id !== snap.id) {
-        throw new CatpawError(`${work.id} changed while you were reviewing (${snap.id} -> ${now2.id}); run approve again.`, "ERR_STATE");
+      const work = await load(board, ctx.args[0]);
+      if (work.data.status !== "open") {
+        throw new CatpawError(`${work.id} is ${work.data.status}; only open Work can be approved.`, "ERR_STATE");
       }
-      const entry = { at: now(), kind: "check", result, by: "independent", actor: "human", attest: "human", snapshot: snap.id, repos: snap.detail };
-      await recordEntry(ctx, board, work, entry, body);
-      work.log.unshift(entry);
+      const snap = await snapshotFor(board, work);
+      const entry = { at: now(), kind: "check", result: "passed", by: "independent", actor: "user", attest: "user", quote, snapshot: snap.id, repos: snap.detail };
+      const body = `User approved finishing without another session's review. User's words: "${quote}"`;
+      const stamped = await recordEntry(ctx, board, work, entry, body);
+      work.log.unshift(stamped);
       const problems = evaluate(work, snap.id);
       const verdict = problems.length ? `not finishable:\n${problems.map((p) => `  - ${p}`).join("\n")}` : "finishable";
-      return { text: `${work.id} ${describe(entry)} on ${snap.id}\n${verdict}`, data: { entry, problems } };
+      return { text: `${work.id} ${describe(stamped)} on ${snap.id}\n${verdict}`, data: { entry: stamped, problems } };
     });
   },
 
@@ -811,26 +781,11 @@ async function runCheck(ctx, board, id, command, before) {
   return { result, run, output, line, tail: lastLines, after };
 }
 
-// End of input while waiting counts as an empty answer, which cancels.
-function askLine(question) {
-  const rl = createInterface({ input: process.stdin, output: process.stdout });
-  return rl
-    .question(question)
-    .catch((error) => {
-      if (error.code === "ABORT_ERR") return "";
-      throw error;
-    })
-    .finally(() => rl.close());
-}
-
 export async function main(
   argv,
   {
     cwd = process.cwd(),
     env = process.env,
-    terminal = Boolean(process.stdin.isTTY && process.stdout.isTTY),
-    prompt = askLine,
-    print = (text) => process.stdout.write(`${text}\n`),
   } = {},
 ) {
   const { positional, options } = parseArgs(argv);
@@ -844,6 +799,6 @@ export async function main(
   const project = options.project
     ? path.resolve(cwd, options.project)
     : name === "init" ? path.resolve(cwd) : await resolveProject(cwd);
-  const result = await command({ project, cwd: path.resolve(cwd), env, terminal, prompt, print, args, options });
+  const result = await command({ project, cwd: path.resolve(cwd), env, args, options });
   return { exitCode: 0, ...result, json: Boolean(options.json) };
 }

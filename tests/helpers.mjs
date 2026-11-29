@@ -35,11 +35,11 @@ export const IMPLEMENTER = { CLAUDE_CODE_SESSION_ID: "implementer-session" };
 export const REVIEWER = { CODEX_THREAD_ID: "reviewer-thread" };
 
 export async function run(cwd, ...argv) {
-  return main(argv, { cwd, env: IMPLEMENTER, terminal: false });
+  return main(argv, { cwd, env: IMPLEMENTER });
 }
 
 export async function runAs(env, cwd, ...argv) {
-  return main(argv, { cwd, env, terminal: false });
+  return main(argv, { cwd, env });
 }
 
 export async function review(cwd, ...argv) {
@@ -48,7 +48,7 @@ export async function review(cwd, ...argv) {
 
 export async function runError(cwd, ...argv) {
   try {
-    await main(argv, { cwd, env: IMPLEMENTER, terminal: false });
+    await main(argv, { cwd, env: IMPLEMENTER });
   } catch (error) {
     return error;
   }

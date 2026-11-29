@@ -1,5 +1,18 @@
 # Changelog
 
+## 5.5.0 - Unreleased
+
+risk high 的复核默认由另一个会话完成，用户也可以在对话里明确放行，不再要求用户在终端确认。见
+[ADR-0042](../../docs/decisions/0042-user-approval-by-quote-instead-of-terminal.md)。
+
+- `catpaw approve <id> --quote "<用户原话>"`：记录用户明确放行（`attest: user`，带原话），不再需要交互终端；
+  没有原话时拒绝。5.4.0 的终端交互确认和 `reject` 已移除，已写入的 `attest: human` 记录仍然有效。
+- 修复 `check` 写入后打印的完成判断：此前用的是未盖会话的内存记录，另一会话的合格复核会被说成“needs review”，
+  复核会话随后记普通检查时又会被说成“finishable”。`finish`、`status`、`gate` 不受影响。
+- policy：默认安排另一个会话复核；只有用户主动说可以直接完成才记放行，不为省事去问；“看过了”不算放行。
+
+需要的操作：重装后，用户放行时由 Agent 运行 `catpaw approve <id> --quote "<原话>"`。
+
 ## 5.4.0 - Unreleased
 
 ### 复核
