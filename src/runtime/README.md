@@ -47,7 +47,7 @@ independent Check 由另一个 Agent 或子 Agent 复核后记录，CatPaw 不�
 
 `catpaw approve <id> --quote "<用户原话>"` 记录用户明确放行：写入 `by: independent`、`actor: user`、`attest: user`
 和 `quote` 的 passed Check，绑定当前 snapshot；没有 `--quote` 或原话为空时拒绝（exit 2），只有 open 的 Work 可以放行。
-5.4/5.5 写入的 `session`、`started`、`review` 字段和 `attest: human` 记录仍可读取，不再参与判断。
+5.4/5.5 写入的 `session`、`started`、`review` 字段会被忽略；`attest` 不影响判断，带 `attest: human` 的 Check 仍按 passed independent 计算。
 
 所有写命令在 `.lock` 下读改写，并发调用不会丢 Gap 或重复分配 id。`finish` 和 `gate` 把
 无法解析的内容视为违规：不合格式的 Gaps 行、重复 Gap 编号、未知 status/risk、

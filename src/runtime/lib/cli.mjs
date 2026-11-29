@@ -274,7 +274,7 @@ async function allWork(board) {
 
 // Callers keep the returned entry in memory so a verdict printed right after a
 // write sees the same record finish will see.
-async function recordEntry(ctx, board, work, entry, body) {
+async function recordEntry(board, work, entry, body) {
   await addEntry(work.files.log, entry, body, board.schema === SCHEMA);
   return entry;
 }
@@ -311,7 +311,7 @@ async function startWork(ctx, board) {
   await writeWork(work);
   const first = { at: now(), kind: "note" };
   if (nextText(work)) first.next = nextHash(nextText(work));
-  await recordEntry(ctx, board, work, first, `Started: ${title}`);
+  await recordEntry(board, work, first, `Started: ${title}`);
   return { text: `Started ${id}: ${title}\n${path.relative(ctx.project, work.files.work)}`, data: summary(work) };
 }
 
@@ -343,7 +343,7 @@ async function changeGap(ctx, board) {
   } else throw new CatpawError(`Unknown gap action '${action}'.`, "ERR_ARGS");
   work.sections.set("Gaps", lines.join("\n"));
   await writeWork(work);
-  await recordEntry(ctx, board, work, { at: now(), kind: "gap", gap: gapId, action }, body);
+  await recordEntry(board, work, { at: now(), kind: "gap", gap: gapId, action }, body);
   return { text: `${work.id} ${body}`, data: { gap: gapId, action } };
 }
 
@@ -359,7 +359,7 @@ async function finishWork(ctx, board) {
   }
   work.data.status = "done";
   await writeWork(work);
-  await recordEntry(ctx, board, work, { at: now(), kind: "done", snapshot: snap.id, repos: snap.detail }, ctx.args[1] ?? "");
+  await recordEntry(board, work, { at: now(), kind: "done", snapshot: snap.id, repos: snap.detail }, ctx.args[1] ?? "");
   return { text: `${work.id} done on snapshot ${snap.id}`, data: { snapshot: snap } };
 }
 
@@ -453,7 +453,7 @@ const commands = {
     const current = ran?.after ?? snap;
     const { problems, recorded } = await lockBoard(board, async () => {
       work = await load(board, work.id);
-      const written = await recordEntry(ctx, board, work, entry, body);
+      const written = await recordEntry(board, work, entry, body);
       work.log.unshift(written);
       return { problems: evaluate(work, current.id), recorded: written };
     });
@@ -492,7 +492,7 @@ const commands = {
         : previous === text
           ? "Next confirmed as current."
           : `Next rewritten. Previous Next:\n\n${previous}`;
-      await recordEntry(ctx, board, work, { at: now(), kind: "note", next: hash }, body);
+      await recordEntry(board, work, { at: now(), kind: "note", next: hash }, body);
       const lines = [`${work.id} Next set (${hash}); ${previous && previous !== text ? "previous Next kept in LOG.md" : "nothing replaced"}`];
       if (text.length > NEXT_LIMIT) {
         lines.push(`  warning: Next is ${text.length} characters, over ${NEXT_LIMIT}; briefs will not show it. Keep only current state.`);
@@ -508,7 +508,7 @@ const commands = {
     need(text.trim(), "text (argument or --body-file)");
     return lockBoard(board, async () => {
       const work = await load(board, ctx.args[0]);
-      await recordEntry(ctx, board, work, { at: now(), kind: "note" }, text);
+      await recordEntry(board, work, { at: now(), kind: "note" }, text);
       return { text: `${work.id} note recorded`, data: {} };
     });
   },
@@ -536,7 +536,7 @@ const commands = {
       const snap = await snapshotFor(board, work);
       const entry = { at: now(), kind: "check", result: "passed", by: "independent", actor: "user", attest: "user", quote, snapshot: snap.id, repos: snap.detail };
       const body = `User approved finishing without review. User's words: "${quote}"`;
-      const written = await recordEntry(ctx, board, work, entry, body);
+      const written = await recordEntry(board, work, entry, body);
       work.log.unshift(written);
       const problems = evaluate(work, snap.id);
       const verdict = problems.length ? `not finishable:\n${problems.map((p) => `  - ${p}`).join("\n")}` : "finishable";
@@ -627,7 +627,7 @@ async function setStatus(ctx, status, kind, from) {
     }
     work.data.status = status;
     await writeWork(work);
-    await recordEntry(ctx, board, work, { at: now(), kind }, `${status}: ${reason}`);
+    await recordEntry(board, work, { at: now(), kind }, `${status}: ${reason}`);
     return { text: `${work.id} ${status}`, data: summary(work) };
   });
 }

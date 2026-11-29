@@ -40,6 +40,14 @@ test("approve needs the user's quoted words", async () => {
   assert.match((await runError(dir, "finish", "W-001")).message, /needs review on this snapshot/);
 });
 
+test("approve only applies to open Work", async () => {
+  const dir = await highRiskWithSelfCheck();
+  await run(dir, "block", "W-001", "waiting on release window");
+  const error = await runError(dir, "approve", "W-001", "--quote", "ship it");
+  assert.equal(error.code, "ERR_STATE");
+  assert.match(error.message, /only open Work can be approved/);
+});
+
 test("the user's quoted approval satisfies review", async () => {
   const dir = await highRiskWithSelfCheck();
   const result = await run(dir, "approve", "W-001", "--quote", "不用复核了，直接关");
