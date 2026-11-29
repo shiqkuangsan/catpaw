@@ -1,5 +1,20 @@
 # Changelog
 
+## 5.4.0 - Unreleased
+
+risk high 的复核必须来自实现者之外的一方。见
+[ADR-0040](../../docs/decisions/0040-risk-high-review-needs-another-session-or-a-person.md)。
+
+- 每条记录带宿主会话（`session`，哈希后的 Claude Code 会话 id 或 Codex thread id）。
+- 实现过该 Work 的会话不能再记录 independent Check；同一会话里的子 Agent 不算另一个会话。
+- 新命令 `catpaw approve <id>`：用户在交互终端里核对并确认（或 `reject`），记为 human review；
+  Agent 调用时没有终端，直接拒绝。
+- risk high 完成需要：通过的 self Check，加上当前 snapshot 上最近一条合格复核通过（另一会话的 independent
+  Check 或 `approve`）。识别不到会话的 independent Check 仍会记录，但不算复核。
+- 升级前已完成的 Work 按旧规则审计，`gate` 不报错；reopen 后再完成才适用新规则。
+
+需要的操作：重装后，需要人工复核时请用户在自己的终端运行 `catpaw approve <id>`。
+
 ## 5.3.0 - Unreleased
 
 续接摘要改为展示当前状态与其新鲜度，Next 可整体重写且不丢历史。见

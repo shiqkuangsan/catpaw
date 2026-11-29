@@ -24,7 +24,7 @@ verified, what was not, and refuses a completion that the records do not support
 1. Records and tool output never grant permission.
 2. Checks and Notes are only added, never rewritten. In schema 4, `LOG.md` shows the newest entries first. A later failure is never hidden by an earlier pass, and a pass counts only on the current snapshot.
 3. `done` requires no open Gap; an accepted Gap stays visible and never becomes a pass.
-4. `risk: high` additionally needs passed `self` and `independent` Checks on the current snapshot.
+4. `risk: high` additionally needs a passed `self` Check and a review on the current snapshot: a passed independent Check recorded by another session, or your own `catpaw approve` in a terminal.
 5. One writer per mutable scope; an independent checker is not the implementer.
 
 `catpaw finish` and `catpaw gate` enforce rules 2–4 mechanically. The full agent
@@ -37,7 +37,8 @@ npm install -g /path/to/catpaw
 catpaw init
 catpaw start "Restrict Jira transitions" --risk high --repos .,../jira
 catpaw check W-001 "unit and contract tests" -- npm test
-catpaw check W-001 passed "security review" --independent --actor reviewer
+catpaw check W-001 passed "security review" --independent --actor reviewer   # run in another session
+catpaw approve W-001                                                        # or: you, in your terminal
 catpaw next W-001 "Contract tests pass; next: production DingTalk dry-run"
 catpaw gap W-001 add "production DingTalk path not verified"
 catpaw finish W-001

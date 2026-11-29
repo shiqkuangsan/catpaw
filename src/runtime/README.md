@@ -42,6 +42,20 @@ npm install -g /path/to/catpaw
 另含 `next`（新 Next 的 12 位 sha256），续接摘要据此给出“Next 设定时间、此后新增 K 条”，手工编辑后显示 unknown；代跑的 Check 另含 `run`
 （`command`、`cwd`、`exit`、`ms`，可选 `signal`，运行中文件变化时有 `drift`）。不要改写已有记录。
 
+写入时若能识别宿主会话（`CLAUDE_CODE_SESSION_ID` 或 `CODEX_THREAD_ID`），记录带 `session`
+（`claude:`/`codex:` 加会话 id 的 12 位 sha256，不存原值）。建 Work 的 Note 带 `started`。
+`approve` 写入的 Check 为 `by: independent`、`actor: human`、`attest: human`。`finish` 写入的 done 带
+`review: 1`；没有该字段的旧 done 按旧规则 4 审计（只要求通过的 independent Check）。
+
+risk high 的复核：当前 snapshot 上最近一条合格复核必须是 passed。合格复核是 `attest: human`，或
+`session` 存在且不属于实现者会话的 independent Check；实现者会话是写过 `started` Note、self Check、
+Gap、状态变更或 Next 改写的会话。实现者会话运行 `check --independent` 会被拒绝（exit 1）；
+识别不到会话时照常记录，但不算复核。任何 independent Check 的 failed 都会阻止完成。
+
+`catpaw approve <id>` 只在 stdin 和 stdout 都是终端时运行：展示 snapshot、Acceptance、当前 snapshot 上的检查和
+其他阻塞项，输入 Work id 记为 passed，输入 `reject` 并填写理由记为 failed，其他输入取消；确认期间 snapshot
+变化则拒绝写入。
+
 所有写命令在 `.lock` 下读改写，并发调用不会丢 Gap 或重复分配 id。`finish` 和 `gate` 把
 无法解析的内容视为违规：不合格式的 Gaps 行、重复 Gap 编号、未知 status/risk、
 frontmatter `id` 与目录不符、损坏的 `LOG.md` 条目。

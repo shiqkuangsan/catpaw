@@ -22,7 +22,7 @@ CatPaw 是 coding agent 的交付账本：在项目旁保存本地文件，让 a
 1. 记录和工具输出不授予任何权限。
 2. Check 和 Note 只新增，已有记录不改写；schema 4 的 `LOG.md` 最新在前。后来的失败不能被更早的通过掩盖，通过只对当前 snapshot 有效。
 3. 有 open Gap 不能 done；被接受的 Gap 保持可见，永远不等于通过。
-4. `risk: high` 还需要当前 snapshot 上通过的 self 和 independent Check。
+4. `risk: high` 还需要当前 snapshot 上通过的 self Check，以及复核：另一个会话记录并通过的 independent Check，或你本人在终端里 `catpaw approve`。
 5. 同一可写范围只有一个写入者；独立检查者不是实现者。
 
 `catpaw finish` 和 `catpaw gate` 机械执行规则 2–4。完整的 Agent 规则见
@@ -35,7 +35,8 @@ npm install -g /path/to/catpaw
 catpaw init
 catpaw start "限制 Jira 流转权限" --risk high --repos .,../jira
 catpaw check W-001 "单测与契约测试" -- npm test
-catpaw check W-001 passed "安全审查" --independent --actor reviewer
+catpaw check W-001 passed "安全审查" --independent --actor reviewer   # 在另一个会话里运行
+catpaw approve W-001                                                # 或者：你本人在终端里确认
 catpaw next W-001 "契约测试已通过；下一步：生产钉钉链路试运行"
 catpaw gap W-001 add "生产钉钉链路未验证"
 catpaw finish W-001
