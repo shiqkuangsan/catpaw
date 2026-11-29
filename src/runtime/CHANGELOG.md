@@ -12,6 +12,7 @@ risk high 的复核必须来自实现者之外的一方。见
 - risk high 完成需要：通过的 self Check，加上当前 snapshot 上最近一条合格复核通过（另一会话的 independent
   Check 或 `approve`）。识别不到会话的 independent Check 仍会记录，但不算复核。
 - 升级前已完成的 Work 按旧规则审计，`gate` 不报错；reopen 后再完成才适用新规则。
+- 修复写锁竞态：锁在等待者检查期间被释放并被他人重新取得时，等待者会把新锁当成失效锁删除，导致并发写偶发丢失 Gap 或分配到同一个 id。现在锁的 pid 与 inode 从同一句柄读取，删除前核对 inode，挪错时原样放回。
 
 需要的操作：重装后，需要人工复核时请用户在自己的终端运行 `catpaw approve <id>`。
 

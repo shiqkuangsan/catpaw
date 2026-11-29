@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { removeStale } from "../src/runtime/lib/fsutil.mjs";
 import { parseLog } from "../src/runtime/lib/log.mjs";
-import { project, run, runError } from "./helpers.mjs";
+import { project, run, runError, tempDir } from "./helpers.mjs";
 
 const BIN = fileURLToPath(new URL("../src/runtime/bin/catpaw.mjs", import.meta.url));
 const exec = promisify(execFile);
@@ -69,4 +70,17 @@ test("a corrupted LOG.md entry blocks finish", async () => {
   const log = path.join(dir, ".catpaw/work/W-001/LOG.md");
   await writeFile(log, `${await readFile(log, "utf8")}<!-- catpaw {"kind":"check","result":"passed" -->\n`);
   assert.match((await runError(dir, "finish", "W-001")).message, /unreadable LOG.md entry 2/);
+});
+
+test("stale-lock takeover never deletes a lock taken in the meantime", async () => {
+  const dir = await tempDir();
+  const lock = path.join(dir, ".lock");
+  await writeFile(lock, "999999\n");
+  const staleIno = (await stat(lock)).ino;
+  await rm(lock);
+  await writeFile(lock, `${process.pid}\n`);
+  await removeStale(lock, staleIno);
+  assert.equal(await readFile(lock, "utf8"), `${process.pid}\n`);
+  await removeStale(lock, (await stat(lock)).ino);
+  await assert.rejects(stat(lock), { code: "ENOENT" });
 });

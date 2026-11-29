@@ -1,4 +1,5 @@
-import { appendFile, mkdir, open, readFile, rename, rm, stat } from "node:fs/promises";
+import { randomBytes } from "node:crypto";
+import { appendFile, link, mkdir, open, rename, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
@@ -29,21 +30,51 @@ export async function appendText(file, text) {
 
 // A lock is stale when its holder process is gone, or when it is older than
 // any read-modify-write could take. Commands never hold it while running checks.
-async function staleLock(file) {
+// Reads the holder pid and age from one open handle, so both describe the same
+// lock instance even if it is released and re-taken meanwhile.
+async function lockState(file) {
+  let handle;
   try {
-    const [text, info] = await Promise.all([readFile(file, "utf8"), stat(file)]);
+    handle = await open(file, "r");
+  } catch (error) {
+    if (error.code === "ENOENT") return { gone: true };
+    throw error;
+  }
+  try {
+    const [text, info] = await Promise.all([handle.readFile("utf8"), handle.stat()]);
     const pid = Number(text.trim());
+    let dead = false;
     if (pid > 0) {
       try {
         process.kill(pid, 0);
       } catch (error) {
-        if (error.code === "ESRCH") return true;
+        dead = error.code === "ESRCH";
       }
     }
-    return Date.now() - info.mtimeMs > LOCK_STALE_MS;
-  } catch (error) {
-    return error.code === "ENOENT";
+    return { stale: dead || Date.now() - info.mtimeMs > LOCK_STALE_MS, ino: info.ino };
+  } finally {
+    await handle.close();
   }
+}
+
+// Remove the stale lock only if the path still holds that same inode. A lock
+// taken by a live process in between is moved back instead of deleted.
+export async function removeStale(file, ino) {
+  const aside = `${file}.${process.pid}.${randomBytes(4).toString("hex")}.stale`;
+  try {
+    await rename(file, aside);
+  } catch (error) {
+    if (error.code === "ENOENT") return;
+    throw error;
+  }
+  if ((await stat(aside)).ino !== ino) {
+    try {
+      await link(aside, file);
+    } catch (error) {
+      if (error.code !== "EEXIST") throw error;
+    }
+  }
+  await rm(aside, { force: true });
 }
 
 export async function withLock(file, fn, { timeoutMs = 15_000 } = {}) {
@@ -56,8 +87,10 @@ export async function withLock(file, fn, { timeoutMs = 15_000 } = {}) {
       break;
     } catch (error) {
       if (error.code !== "EEXIST") throw error;
-      if (await staleLock(file)) {
-        await rm(file, { force: true });
+      const state = await lockState(file);
+      if (state.gone) continue;
+      if (state.stale) {
+        await removeStale(file, state.ino);
         continue;
       }
       if (Date.now() > deadline) {
