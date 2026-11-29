@@ -1,6 +1,13 @@
 # ADR-0043: Lanes, Dispatches And Reports On The Board
 
-Status: Accepted; not implemented
+Status: Deferred
+
+Accepted on 2026-11-29 at 16:55Z and deferred the same day by the user
+("冷却并试跑") after an independent review. Its premise of session identity
+had been removed by ADR-0044 at 16:34Z in another session, and no
+multi-agent feature here has yet failed under existing commands. Nothing in
+this ADR is to be implemented until a trial lane run on existing commands
+records what they cannot do. The text below is kept as written.
 
 Date: 2026-11-29
 
