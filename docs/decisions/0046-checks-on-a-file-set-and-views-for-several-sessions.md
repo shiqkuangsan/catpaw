@@ -1,0 +1,216 @@
+# ADR-0046: Checks On A File Set, And Views For Several Sessions
+
+Status: Proposed
+
+Draft for review by the user and the Atlas lead session. Nothing here is
+implemented. It takes the part of ADR-0043 (Deferred) that the trial and the
+Atlas lead both point at, and leaves the rest of that ADR deferred.
+
+Date: 2026-11-30
+
+## Context
+
+A Check is bound to a snapshot: for every repository of the Work, `HEAD` plus
+a hash of the uncommitted changes. A Check counts only while that snapshot is
+the current one.
+
+That is right for one Agent in one worktree. It does not hold when several
+sessions share a worktree:
+
+- Trial round 2 in this repository (ADR-0045, Trial): one lane's Checks left
+  the current snapshot as soon as the other lane wrote a file; the lead's
+  commit does the same.
+- The Atlas lead, asked on 2026-11-30 how its work would fit, reported its
+  routine: two or three lanes have files in flight in one worktree, each file
+  belongs to one lane, the executor reports a blob per file, the lead compares
+  them with `git hash-object`, stages only those files and commits as reports
+  arrive. Builds run in a copy outside the worktree, made from a commit plus
+  the lane's files, so that other lanes' files are not built in. By its
+  account a whole-repository snapshot changes there every hour, and "review
+  after every writer has stopped" (policy 5.6.1) cannot be followed.
+
+The same reply listed twelve requests. Four of them are one mechanism: bind a
+Check to a set of files (1), say what it ran on (2), let the tool compute the
+file list of a report (5), and keep a Check valid across the lead's own commit
+(12). Four are read-only views (6, 7, 10, 11). The others are handled under
+"Not adopted" and "Deferred".
+
+What already works and needs no change (run on 2026-11-30):
+
+- `--repos` takes several paths and a Git worktree is one of them; each gets
+  its own `HEAD` and diff in the snapshot.
+- A run Check executes in the caller's directory with the caller's
+  environment. `catpaw check <id> "<summary>" --project <root> -- <command>`
+  run from a build copy outside the worktree works today. What it cannot do
+  is bind the result to the files that were built.
+
+## Decision
+
+### A Check may name the files it is about
+
+```text
+catpaw check <id> ... --paths <path>[,<path>...]
+```
+
+- Paths are relative to the project root and must lie inside a repository of
+  the Work; otherwise the command is refused as a malformed argument. A path
+  may be a file or a directory. A directory stands for every file under it
+  that Git does not ignore.
+- CatPaw computes the manifest when the Check is recorded: for each file its
+  path and its blob id as `git hash-object` gives it, or `absent` for a named
+  file that does not exist. The Agent does not type blob ids.
+- The Check stores `scope`: the paths as given and the manifest. It still
+  stores the whole snapshot and the per-repository detail as today, for the
+  record.
+- The command prints the manifest: path, short blob, and lines added and
+  removed against `HEAD`.
+
+Without `--paths` nothing changes.
+
+### When a scoped Check counts
+
+A scoped Check is current while every file in its manifest has the same blob
+in the worktree, and each directory it named holds the same set of files. A
+commit does not change a blob, so the Check stays current across a commit of
+those files or of anything else. Another session writing other files does
+not affect it.
+
+The completion rules are unchanged and apply to the Checks that are current:
+whole-repository Checks on the current snapshot, and scoped Checks whose
+manifest still matches. The latest decisive one per `by` must be passed;
+`risk: high` needs a passed self Check and a passed independent Check among
+them.
+
+`finish` records the blobs of every file named by the scoped Checks it relied
+on. `gate` re-checks a done Work against those, as it does today against the
+finish snapshot.
+
+### What a scoped Check does not say
+
+The scope is declared by the Agent, like the summary of what a Check covers.
+The CLI guarantees that the named files are unchanged since the Check. It
+does not know whether those are all the files the Work changed. A Work that
+changed five files and scoped its Checks to three can finish.
+
+To keep that visible and not silent:
+
+- `finish` prints the files its Checks covered when any of them was scoped.
+- `status <id>` lists, for the Work's repositories, changed or untracked
+  files that no current scoped Check of this Work names, under a heading that
+  says they may belong to another Work.
+
+Both are output, not refusals.
+
+### Status of a manifest
+
+`status <id>` shows for each current or recent scoped Check, per file:
+unchanged, changed since the Check, or committed (the blob equals the one at
+`HEAD`). This is the comparison the Atlas lead does by hand, and it serves
+receiving a report: the executor's self Check carries the manifest, and the
+lead sees whether the files still match before recording its own.
+
+### Views
+
+No new record type. Each is generated from records that exist.
+
+- `status <id>` for a Work that has children lists them: id, status, time of
+  the latest record and its first line, first line of Next, number of open
+  Gaps. Finished children are counted, not listed.
+- `status <id> --full [n]` prints the whole text of the latest `n` records
+  (default 5), so a dispatch can be read without opening `LOG.md`.
+- The session-start brief shows in full the Work whose repositories contain
+  the session's directory, then the others as one line each. Where every
+  lane shares one repository this changes nothing; see Open Question 3.
+- Where the brief says Next was edited outside `catpaw next` or is over the
+  limit, it prints the command that repairs it.
+
+### Not adopted
+
+- Marking a path read-only and refusing commands there (request 3, second
+  half). It is access control, which CatPaw does not do, and it could only
+  stop commands run through `catpaw check`.
+- Structured provenance on a note: which session said it, whether relayed,
+  whether verified (request 8). These are statements an Agent makes about
+  itself and others, which the CLI cannot establish (ADR-0044). The policy
+  already says relayed words are not the user's authorization; how a project
+  records provenance stays in the note text and in the project's own files.
+- `dispatch`, `report` and `ask` commands or markers (ADR-0043). A note on a
+  child Work did the job in the trial; `--full` removes the main annoyance.
+- A field for where a Check ran (request 2, as a field). An unverified field
+  is a claim. See Open Question 1 for a verifiable form.
+
+### Deferred
+
+- Gaps inherited from a parent Work (request 4). The cost it names is real:
+  the same few unverified items recur on every order, and only the user may
+  accept a Gap. For now the standing Gaps stay open on the parent and the
+  child's report names them. A reference from a child to a parent's Gap is a
+  new relation between records; decide after the first real orders show how
+  the note-only form reads.
+- Everything else in ADR-0043.
+
+## Consequences
+
+- A lead can review and commit lane by lane in a shared worktree without the
+  Checks expiring, and the file list of a report is computed, not typed.
+- The whole-repository default stays. A single Agent sees no change and no
+  new option it has to use.
+- The guarantee for a scoped Check is narrower than for a whole one: "these
+  files are as they were", not "the code is as it was". An unscoped change
+  elsewhere in the Work is shown by `status` and `finish`, not refused.
+- Format: Check records gain an optional `scope`; done records gain an
+  optional file list. Older readers ignore both. Minor version bump.
+- The policy gains two or three sentences on when to use `--paths` (a shared
+  worktree) and when not to (alone in a worktree). The trial observation
+  behind them is recorded in ADR-0045.
+
+## Admission
+
+ADR-0045 (Proposed) asks three things of an addition. Stated plainly for this
+one:
+
+1. It concerns verification of a delivery in flight. Yes.
+2. The CLI establishes it from files and Git. Yes: blob ids and `HEAD`.
+3. A recorded failure under existing commands. Not yet. What exists is the
+   trial observation of the cause, and the Atlas lead's account of a routine
+   in which the cause occurs hourly. No Atlas order has yet been run on
+   CatPaw and failed.
+
+The user has said, in the Atlas lead session and relayed here, that the
+design comes first and the user triggers the real trial afterwards. That
+leaves two orders of work, and the choice is the user's:
+
+- Implement first, then trial on the new option.
+- Run the first order on 5.6.0 as it is, record what fails, then implement.
+  One small order is enough to get the record, and it also tests the views.
+
+The views need a recorded case of someone lacking them; the Atlas lead's
+hand-kept table of lanes and its request are that case.
+
+## Open Questions
+
+1. A Check built in a copy outside the worktree. Proposal for a later step,
+   not this one: `--root <dir>` computes the manifest from the same relative
+   paths under `<dir>`, so the Check is bound to what was built, and it is
+   current while the worktree files match those blobs. Until then such a
+   Check uses `--paths` on the worktree files and says in its text where it
+   was built.
+2. Should `risk: high` Work be allowed to finish on scoped Checks alone, or
+   must its independent Check be whole-repository? Proposal: allowed, since
+   the case that needs scoping most is a lead reviewing lanes; `finish`
+   prints the covered files.
+3. Focus for the brief when all lanes share one repository. Proposal: none
+   now. The dispatch message names the Work, and `status <id>` is one
+   command. An environment variable naming a Work was considered and needs
+   someone to set it per session.
+4. Directories in `--paths`: keep, or files only in the first version?
+   Proposal: keep; a lane that adds a file under its directory should not
+   pass unnoticed.
+
+## References
+
+- [ADR-0035](0035-catpaw-5-delivery-ledger-and-minimal-concepts.md)
+- [ADR-0043](0043-lanes-dispatches-and-reports-on-the-board.md): path-scoped
+  snapshot and report manifest, of which this is the reduced form
+- [ADR-0044](0044-review-is-a-policy-rule-not-session-enforcement.md)
+- [ADR-0045](0045-board-guidance-and-completion-proof.md): trial and the gate
