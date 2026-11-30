@@ -9,6 +9,12 @@ multi-agent feature here has yet failed under existing commands. Nothing in
 this ADR is to be implemented until a trial lane run on existing commands
 records what they cannot do. The text below is kept as written.
 
+Two trial rounds on existing commands (2026-11-29 and 2026-11-30, three lanes,
+summarised in [ADR-0045](0045-board-guidance-and-completion-proof.md)) produced
+no failure that a new command would have prevented. This ADR stays Deferred.
+The trial did observe the cause behind the path-scoped snapshot: another
+lane's write, or the lead's commit, moves the whole-repository snapshot.
+
 Date: 2026-11-29
 
 ## Context

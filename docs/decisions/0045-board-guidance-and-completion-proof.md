@@ -1,18 +1,14 @@
-# ADR-0045: Board, Guidance And Completion Proof
+# ADR-0045: One Ledger For One Agent Or Several
 
-Status: Proposed; on hold
+Status: Proposed
 
-Not accepted. On 2026-11-29 an independent review advised against accepting
-this draft as written and the user chose to wait for a trial lane on existing
-commands ("冷却并试跑"). Points the review raised and this text does not yet
-address: dispatch and ask records enter as "board" without passing the three
-conditions; no multi-agent feature meets condition 3 yet; "has a parent or
-children" also matches single-Agent follow-up Work; "proof" claims more than
-the CLI guarantees, since asserted and run Checks weigh the same; whether
-collaboration guidance belongs in CatPaw at all. The usage numbers below
-have been replaced with the reproducible source linked in Context.
+Second draft, 2026-11-30. The first draft (four pillars: task board,
+collaboration guidance, handoff guidance, completion proof) was put on hold on
+2026-11-29 after an independent review and is in Git history at `bd8a7bd`.
+This draft is narrower. It follows the review and two trial rounds run on
+existing commands. It is not accepted; the Open Questions need the user.
 
-Date: 2026-11-29
+Date: 2026-11-30
 
 ## Context
 
@@ -26,141 +22,146 @@ supports the ledger: 120 Work, 677 of 977 Checks run by CatPaw, 176 failed
 Checks kept, 117 Gap-add events and 20 Gap-accept events. The audit baseline behind ADR-0035 had 8 captured
 Checks of about 260 and 9 failed or blocked results of about 1170.
 
-The same month shows the model being pulled outward. Ten ADRs were written
-(0035–0044). The review rule changed three times on one day (ADR-0040, 0042,
-0044). ADR-0043 added a coordination mechanism in an area ADR-0035 excluded,
-was accepted without a trial at 16:55Z, and relies in places on session
-identity that ADR-0044 had removed at 16:34Z in another session. CatPaw 3 and 4 had grown the same way before
-ADR-0035 cut them back.
+The same month shows the model being pulled outward. Eleven ADRs were written
+(0035–0045). The review rule changed three times on one day (ADR-0040, 0042,
+0044). ADR-0043 added a coordination mechanism in an area ADR-0035 excluded and
+was accepted without a trial, 21 minutes after ADR-0044 had removed the session
+identity it relied on. Multi-agent orchestration had entered the design three
+times before (ADR-0013, ADR-0016, ADR-0023 to 0025) and was cut back each time.
 
-The cause is that the user's actual problem is larger than a ledger: several
-Agents, in several sessions, on two hosts, delivering together. On 2026-11-29
-the user stated the intended position:
-"我想把 catpaw 做成多 agent 的任务看板 + 协作指导 + 可交接指导 + 完成可信凭证".
+On 2026-11-29 the user stated the intended position:
+"我想把 catpaw 做成多 agent 的任务看板 + 协作指导 + 可交接指导 + 完成可信凭证",
+and that one Agent and several must both be supported.
 
-Without a stated position each feature decision is argued from scratch. This
-ADR fixes the position and the line between what the CLI does and what is
-guidance.
+### Trial
+
+Two rounds were run in this repository on 5.6.0 with no new command: a Claude
+Code lead and `codex exec` executors, one child Work per lane, the dispatch as
+a `note`, the report as Checks, Gaps, a `note` and Next.
+
+| Round | Lanes | Result |
+|---|---|---|
+| 1 (2026-11-29) | One lane, two new files | Delivered, reviewed by the lead, committed |
+| 2 (2026-11-30) | Two lanes at once in one worktree, one shared file, one lane `risk: high` | Both delivered in scope, no overwrite, reviewed, finished, committed |
+
+No failure occurred that a new command would have prevented. Observed and not
+yet a failure:
+
+- Checks bind to the whole repository state. A commit, or another lane's
+  write, moves the snapshot and leaves earlier Checks off the current one. A
+  `risk: high` lane would then need new Checks for changes it did not make.
+- A Check run by one lane also covers the other lane's uncommitted files, and
+  the record cannot say which.
+- A blob reported for a shared file was stale when the lead looked.
+- The session-start brief shows Next, not the dispatch text; the executor has
+  to open the Work.
+- A lane's open Gap reaches the user only through the lead or the brief.
+
+Not exercised: a dispatch nobody starts an Agent for, interactive Codex, an
+executor that leaves its scope or reports falsely, two lanes editing the same
+lines, long interleaved work.
 
 ## Decision
 
-For one Agent or several, CatPaw keeps on record who holds each piece of work,
-where it stands and on what evidence it counts as done, and it tells Agents
-how to hand over and how to collaborate.
+CatPaw stays the delivery ledger of ADR-0035. One sentence of that ADR is
+replaced. Where it says CatPaw is not a task tracker and team sync is out of
+scope, read:
+
+> CatPaw records the delivery state of one Agent or several on one tree of
+> Work. It does not assign work, deliver messages, wake Agents or schedule.
 
 ### One Agent and several
 
-Both are supported, and one Agent on one Work is the base case: 83 of the 88
-native Work finished so far were done the day they started.
+- One Agent on one Work is the base case: 83 of 88 finished native Work were
+  done the day they started.
+- Several Agents use the same four nouns. A lane is a child Work; a dispatch
+  and a report are notes; verification is Checks and Gaps. There is no
+  multi-agent layer, mode or marker, and nothing is triggered by a Work having
+  a parent: 14 of 120 native Work have one and those sampled were one Agent
+  splitting follow-up work.
 
-- A single Agent uses the board to see its own Work in flight, the handoff
-  guidance to leave Next for its next session (a handoff to itself), and the
-  completion proof. That is CatPaw as it is today.
-- Several Agents add the collaboration guidance and the parts of the board
-  that only exist between Agents: work handed out, files held, state by
-  parent.
-- The multi-agent parts appear only on a Work that has a parent or children.
-  A single-Agent Work gains no command to run, no field to fill and no text
-  to read because of them. Any change that breaks this is a regression.
+### What CatPaw provides
 
-### Four pillars
+| Part | Form | Guaranteed by the CLI |
+|---|---|---|
+| Completion record | Checks bound to a snapshot, Gaps, `finish`, `gate`, review for `risk: high` | Records are append-only and consistent; a failure stays; `finish` and `gate` refuse on an open Gap or a non-passed latest Check. Not guaranteed: that a Check covers the acceptance, that an asserted Check was performed, or who recorded an `--independent` Check (ADR-0044). |
+| Handoff | Next, notes, the session-start brief | The brief is generated from records. What an Agent writes in them is not checked. |
+| View | `status`, generated from the same records | Read-only. No record type exists only to feed a view. |
+| Guidance | The policy text | Nothing. It is text. |
 
-| Pillar | Form | Covers | Does not cover |
-|---|---|---|---|
-| Task board | Data, generated by the CLI from records | Work in flight for one Agent, and its state between Agents when there are several: who is on it, where it stands, what has been handed out and not answered, which files are held, what waits on the user, what is unverified | Work not yet started, priorities, schedules, estimates; deciding who does what |
-| Collaboration guidance | Text shipped with the runtime | How to hand out work and report on it, one writer per file, permission does not pass between Agents, what a sub-level reports upward | Engineering methods; any host's messaging tool |
-| Handoff guidance | Text, plus Next and the session-start brief | What the outgoing Agent leaves, what the incoming Agent checks before acting, how a relayed instruction is marked | Automatic transfer; reading host transcripts |
-| Completion proof | Enforced by the CLI | Checks bound to a snapshot, Gaps, `finish` and `gate`, review for `risk: high` | Judging whether a Check covers the acceptance |
+The name is "completion record that can be checked", not "trustworthy proof".
 
-The four nouns stay: Work, Check, Gap, Note. The board is a view over them, not
-a fifth concept.
+### Guidance
 
-### What the CLI does and what is guidance
+The policy covers how to use the ledger, including what several Agents on one
+worktree must know about it: Checks belong to the whole repository state,
+finish before committing, a reviewer waits until writers have stopped
+(5.6.1). The policy already says that CatPaw grants no permission.
 
-- The CLI refuses only to protect the proof: `finish`, `gate`, and writes that
-  would make a record false. Board data is shown, not enforced; a conflict the
-  board can see is reported as a warning.
-- Guidance is text. An item of guidance becomes a command, a field or a
-  refusal only when all three hold:
-  1. it concerns the state of a delivery in flight or its verification;
-  2. the CLI can establish it from files, Git or an exit code, not from what
-     an Agent says about itself or about who it is;
-  3. a recorded failure shows that guidance alone did not prevent it.
-- Identity of sessions and Agents is not something the CLI establishes
-  (ADR-0044). Who reviewed, who relayed and who may act remain guidance.
+Rules about who the Agents are stay in the project's repository, as Atlas
+keeps them in `docs/handoff/relay.md`: rosters, which session edits which
+file, how sessions message or wake each other, what a sub-level reports
+upward. CatPaw does not establish identity (ADR-0044) and does not ship these.
 
-### Boundaries kept from ADR-0035
+### Gate for any addition
 
-- Not an orchestrator: CatPaw does not assign work, start or wake Agents, or
-  send messages. Records are a channel that Agents read; delivery of a message
-  between sessions belongs to the host or the user.
-- Not a permission system: rule 1 stands. Nothing on the board grants anything.
-- Not a method library: guidance covers collaboration and handoff only.
-- Not a planning tool: the board shows work in flight, not a backlog.
+A new command, field, note marker, record type or refusal, whatever part it
+is said to belong to, needs all three:
 
-### Guidance packaging
+1. it concerns the state of a delivery in flight or its verification;
+2. the CLI can establish it from files, Git or an exit code, not from what an
+   Agent says about itself or about who it is;
+3. a recorded failure shows that existing commands with guidance did not
+   prevent it.
 
-- The core policy stays short and is what a single Agent on a single Work
-  needs.
-- Collaboration and handoff guidance are separate texts shipped with the
-  runtime and printed by topic. The session-start brief points to them only
-  when a Work has a parent or children.
-- Guidance is host-neutral. It describes the board and repository files as the
-  channel; a host's session messaging is an optional faster path, never a
-  requirement.
+A read-only view over existing records needs 1 and 2 and a recorded case of
+someone lacking it.
 
-### What this supersedes
-
-ADR-0035's statement that CatPaw is not a task tracker and that team sync is
-out of scope is replaced by the board pillar within the boundaries above.
-Rules 1–5, storage and the four concepts of ADR-0035 stand. The README and the
-policy change only when this ADR is accepted.
+Refusals today: `finish` and `gate` on the completion rules; state transitions
+(`finish` and `approve` only on open Work, invalid `block`/`reopen`/`drop`);
+malformed arguments, ids and board schema. A new refusal is a new ADR.
 
 ### Effect on ADR-0043
 
-ADR-0043 is revised under this ADR before any implementation:
+ADR-0043 stays Deferred. Nothing in it meets condition 3 today.
 
-| ADR-0043 item | Becomes |
+| ADR-0043 item | Standing |
 |---|---|
-| Path-scoped snapshot, report manifest, blob comparison on receipt | Completion proof |
-| Dispatch record, questions for the user, status by parent, dirty files held by no Work | Board |
-| What a report says, when to propose a scope, how relayed words are marked | Guidance |
-| Refusal on overlapping paths; refusal of a settlement Check by reviewer | Warning, or removed |
-| Implementer sessions, qualified reviewer, questions 4, 5 and 8 | Removed (ADR-0044) |
+| Path-scoped snapshot, rounds | Closest candidate: the trial observed the cause. Wait for a recorded failure, and try one writer per worktree first. |
+| Blob list of changed files, as a read-only command | Candidate once a lead records a missed or mismatched file. |
+| Status grouped by parent | Read-only view; candidate once a lead records lacking it. |
+| `dispatch`, `report`, `ask` commands and markers | Not added. Notes did the job in both rounds. |
+| Refusal on overlapping paths, reviewer qualification, sessions, `--via` | Removed (ADR-0044). |
 
 ## Consequences
 
-Decisions about scope have a reference: a pillar, the three conditions and the
-boundaries. The position is wider than ADR-0035 and says so, instead of
-widening by accumulated features.
+The position changes by one sentence and says how additions are admitted.
+Multi-agent use is supported as it was exercised: by the existing commands.
 
-Risks:
-
-- "Task board" invites tracker features. The boundary is work in flight
-  between Agents; a request for backlog, priority or assignment features is a
-  request to change this ADR.
-- Guidance lengthens what Agents read. Separate topics and the conditional
-  pointer limit that; the effect on behaviour is unmeasured.
-- Guidance is not enforced, so the Atlas failures it addresses (a report
-  claiming an unperformed verification, a change of unknown origin) can recur.
-  The board makes them visible; it does not prevent them.
-- The position is stated before the multi-agent parts have run anywhere.
-  ADR-0043's validation (one lane, Claude Code lead, Codex executor) is also
-  the test of this ADR.
+- The user's stated wish for a task board and collaboration guidance is met
+  only in part: the board is `status`, and guidance stops at the ledger.
+  Open Question 1.
+- The thin spots listed under Trial remain. The gate makes each wait for a
+  recorded failure, which means the first such failure will be paid for.
+- The trial was small: three lanes, well-behaved executors, a few minutes
+  each. It does not show that concurrent writes are safe.
 
 ## Open Questions
 
-None open. Decided by the user on 2026-11-29 ("接受三个提议"):
-
-1. The board does not show work not yet started.
-2. Guidance is delivered as policy topics in the runtime, not as a host
-   skill, because skills are host-specific.
-3. Held paths that overlap produce a warning, not a refusal, by the rule that
-   the CLI refuses only to protect the proof. This replaces the refusal
-   accepted in ADR-0043.
+1. Collaboration guidance. The user's position names it as a part of CatPaw;
+   the review advised keeping it in project repositories; this draft ships
+   only what concerns the ledger. Does the user accept that line, or should
+   CatPaw ship a general text on dispatching and reporting?
+2. The three decisions the user made on the first draft ("接受三个提议") no
+   longer fit: the board not showing unstarted work stands; guidance as
+   separate policy topics is replaced by a paragraph in the policy; the
+   warning on overlapping held paths has no paths to apply to. Confirm.
+3. Whether to run a longer trial (interactive Codex, a dispatch left waiting,
+   a real lane of an existing project) before deciding on this ADR.
 
 ## References
 
 - [ADR-0035](0035-catpaw-5-delivery-ledger-and-minimal-concepts.md)
 - [ADR-0043](0043-lanes-dispatches-and-reports-on-the-board.md)
 - [ADR-0044](0044-review-is-a-policy-rule-not-session-enforcement.md)
+- [Field-trial usage](../evaluations/5.x-field-trial-usage.md)
