@@ -2,8 +2,9 @@
 
 Status: Proposed
 
-Draft for review by the user and the Atlas lead session. Nothing here is
-implemented. It takes the part of ADR-0043 (Deferred) that the trial and the
+Draft. The Atlas lead session reviewed the first version on 2026-11-30 and
+its points are worked in (see Review). The user has not decided. Nothing here
+is implemented. It takes the part of ADR-0043 (Deferred) that the trial and the
 Atlas lead both point at, and leaves the rest of that ADR deferred.
 
 Date: 2026-11-30
@@ -57,8 +58,13 @@ catpaw check <id> ... --paths <path>[,<path>...]
   may be a file or a directory. A directory stands for every file under it
   that Git does not ignore.
 - CatPaw computes the manifest when the Check is recorded: for each file its
-  path and its blob id as `git hash-object` gives it, or `absent` for a named
-  file that does not exist. The Agent does not type blob ids.
+  path and the blob id Git would store for it, or `absent` for a named file
+  that does not exist. The Agent does not type blob ids.
+- "The blob Git would store" means: hashed by path, so that clean filters and
+  line-ending conversion from `.gitattributes` apply; a symbolic link is
+  hashed as its link text and marked as a link in the manifest. Otherwise
+  "committed" below would be wrong. Paths are stored as bytes, unaffected by
+  `core.quotepath`.
 - The Check stores `scope`: the paths as given and the manifest. It still
   stores the whole snapshot and the per-repository detail as today, for the
   record.
@@ -92,14 +98,23 @@ The CLI guarantees that the named files are unchanged since the Check. It
 does not know whether those are all the files the Work changed. A Work that
 changed five files and scoped its Checks to three can finish.
 
+It also says nothing about what is not in the manifest: the executable bit,
+ignored or generated files, and anything a build fetches from elsewhere. A
+manifest that still matches does not mean a build would give the same result
+today.
+
 To keep that visible and not silent:
 
 - `finish` prints the files its Checks covered when any of them was scoped.
 - `status <id>` lists, for the Work's repositories, changed or untracked
-  files that no current scoped Check of this Work names, under a heading that
-  says they may belong to another Work.
+  files that no current scoped Check names. Files named by a current scoped
+  Check of another unfinished Work on the board are listed apart, with that
+  Work's id; what remains is change of unknown origin.
+- Next to "manifest matches", `status <id>` says how many commits `HEAD` has
+  moved since the Check and whether the rest of the repository differs from
+  what it was then.
 
-Both are output, not refusals.
+These are output, not refusals.
 
 ### Status of a manifest
 
@@ -115,7 +130,8 @@ No new record type. Each is generated from records that exist.
 
 - `status <id>` for a Work that has children lists them: id, status, time of
   the latest record and its first line, first line of Next, number of open
-  Gaps. Finished children are counted, not listed.
+  Gaps. The five most recently finished children are listed after the active
+  ones; older ones are counted.
 - `status <id> --full [n]` prints the whole text of the latest `n` records
   (default 5), so a dispatch can be read without opening `LOG.md`.
 - The session-start brief shows in full the Work whose repositories contain
@@ -160,9 +176,11 @@ No new record type. Each is generated from records that exist.
   elsewhere in the Work is shown by `status` and `finish`, not refused.
 - Format: Check records gain an optional `scope`; done records gain an
   optional file list. Older readers ignore both. Minor version bump.
-- The policy gains two or three sentences on when to use `--paths` (a shared
-  worktree) and when not to (alone in a worktree). The trial observation
-  behind them is recorded in ADR-0045.
+- The policy gains a few sentences: use `--paths` in a shared worktree and
+  not when alone in one; do not scope a file that several sessions edit
+  (say in the note which part was changed); name a narrow directory, not one
+  several lanes add files to; record the Check before changing the files
+  again. The trial observation behind them is recorded in ADR-0045.
 
 ## Admission
 
@@ -183,6 +201,9 @@ leaves two orders of work, and the choice is the user's:
 - Implement first, then trial on the new option.
 - Run the first order on 5.6.0 as it is, record what fails, then implement.
   One small order is enough to get the record, and it also tests the views.
+  The Atlas lead prefers this one, and adds that the order should run while
+  another lane has files in flight and the lead commits as usual, not at a
+  quiet moment, or it avoids the failure it is meant to record.
 
 The views need a recorded case of someone lacking them; the Atlas lead's
 hand-kept table of lanes and its request are that case.
@@ -192,13 +213,16 @@ hand-kept table of lanes and its request are that case.
 1. A Check built in a copy outside the worktree. Proposal for a later step,
    not this one: `--root <dir>` computes the manifest from the same relative
    paths under `<dir>`, so the Check is bound to what was built, and it is
-   current while the worktree files match those blobs. Until then such a
-   Check uses `--paths` on the worktree files and says in its text where it
-   was built.
+   current while the worktree files match those blobs. If the worktree
+   already differs from `<dir>` when the Check is recorded, it is refused or
+   marked; if `<dir>` is a Git checkout its `HEAD` is recorded. Until then
+   such a Check uses `--paths` on the worktree files, says in its text where
+   it was built, and is recorded before the files change again.
 2. Should `risk: high` Work be allowed to finish on scoped Checks alone, or
-   must its independent Check be whole-repository? Proposal: allowed, since
-   the case that needs scoping most is a lead reviewing lanes; `finish`
-   prints the covered files.
+   must its independent Check be whole-repository? Proposal: allowed, on one
+   condition that `finish` enforces: the files of the independent Check must
+   include every file of the self Check it reviews. Otherwise a reviewer who
+   looked at two of five files would let it pass. This is a new refusal.
 3. Focus for the brief when all lanes share one repository. Proposal: none
    now. The dispatch message names the Work, and `status <id>` is one
    command. An environment variable naming a Work was considered and needs
@@ -206,6 +230,21 @@ hand-kept table of lanes and its request are that case.
 4. Directories in `--paths`: keep, or files only in the first version?
    Proposal: keep; a lane that adds a file under its directory should not
    pass unnoticed.
+
+## Review
+
+Atlas lead session, 2026-11-30, on the first version. It found the mechanism
+fits its routine of reconciling by blob and committing as reports arrive.
+Worked in from its reply: how links, filters and non-ASCII paths are hashed;
+what a matching manifest does not say about a build; the informational line
+on `HEAD` and the rest of the repository; other Works' files listed apart;
+recently finished children listed; the coverage condition for `risk: high`;
+the check of `--root` against the worktree; the policy sentences on shared
+files and narrow directories. It agreed with everything under "Not adopted"
+and "Deferred", and noted that ordering the brief by repository does help it:
+the other Works on its board belong to other repositories. For the deferred
+Gap inheritance it noted that the standing unverified items would first have
+to be added as Gaps on the parent Work, which needs the user.
 
 ## References
 
