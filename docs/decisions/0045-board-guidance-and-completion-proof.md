@@ -169,10 +169,10 @@ Multi-agent use is supported as it was exercised: by the existing commands.
    in the trial since 5.6.1 (decided by the user on 2026-11-30: "写进 policy").
    Open: whether the brief should show a dispatch's text. That is a change to
    the brief and has to pass the gate.
-2. The three decisions the user made on the first draft ("接受三个提议") no
-   longer fit: the board not showing unstarted work stands; guidance as
-   separate policy topics is replaced by a paragraph in the policy; the
-   warning on overlapping held paths has no paths to apply to. Confirm.
+2. Decided by the user on 2026-11-30 ("三项确认"), about the three decisions
+   made on the first draft: the board not showing unstarted work stands;
+   guidance as separate policy topics is replaced by a section in the policy;
+   the warning on overlapping held paths lapses, as there are no paths.
 3. Whether to run a longer trial (interactive Codex, a dispatch left waiting,
    a real lane of an existing project) before deciding on this ADR.
 
