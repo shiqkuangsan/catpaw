@@ -19,8 +19,9 @@ team sync out of scope.
 A count of native records on the user's boards since 2026-11-02, observed at
 2026-11-29T17:30:35Z in the [field-trial usage evaluation](../evaluations/5.x-field-trial-usage.md),
 supports the ledger: 120 Work, 677 of 977 Checks run by CatPaw, 176 failed
-Checks kept, 117 Gap-add events and 20 Gap-accept events. The audit baseline behind ADR-0035 had 8 captured
-Checks of about 260 and 9 failed or blocked results of about 1170.
+Checks kept, 117 Gap-add events and 20 Gap-accept events. The audit baseline
+behind ADR-0035 had 8 captured Checks of about 260 and 9 failed or blocked
+results of about 1170.
 
 The same month shows the model being pulled outward. Eleven ADRs were written
 (0035–0045). The review rule changed three times on one day (ADR-0040, 0042,
@@ -53,9 +54,13 @@ yet a failure:
 - A Check run by one lane also covers the other lane's uncommitted files, and
   the record cannot say which.
 - A blob reported for a shared file was stale when the lead looked.
-- The session-start brief shows Next, not the dispatch text; the executor has
-  to open the Work.
+- The session-start brief shows Next and the first line of up to three
+  records added since, not the dispatch text; the executor has to open the
+  Work.
 - A lane's open Gap reaches the user only through the lead or the brief.
+
+The lead started each executor with a prompt that named its Work. Whether a
+session finds a dispatch from the brief alone was not exercised.
 
 Not exercised: a dispatch nobody starts an Agent for, interactive Codex, an
 executor that leaves its scope or reports falsely, two lanes editing the same
@@ -63,9 +68,9 @@ lines, long interleaved work.
 
 ## Decision
 
-CatPaw stays the delivery ledger of ADR-0035. One sentence of that ADR is
-replaced. Where it says CatPaw is not a task tracker and team sync is out of
-scope, read:
+CatPaw stays the delivery ledger of ADR-0035. Its four exclusions stand: not
+a task tracker, method library, orchestrator or permission system. One item
+changes. ADR-0035 lists "team sync" as not in scope; that item is replaced by:
 
 > CatPaw records the delivery state of one Agent or several on one tree of
 > Work, including what sessions hand to each other and report back, and shows
@@ -79,8 +84,8 @@ scope, read:
 - Several Agents use the same four nouns. A lane is a child Work; a dispatch
   and a report are notes; verification is Checks and Gaps. There is no
   multi-agent layer, mode or marker, and nothing is triggered by a Work having
-  a parent: 14 of 120 native Work have one and those sampled were one Agent
-  splitting follow-up work.
+  a parent: 14 of 120 native Work have one, and the five the review sampled
+  were one Agent splitting follow-up work.
 
 ### What CatPaw provides
 
@@ -95,10 +100,10 @@ The name is "completion record that can be checked", not "trustworthy proof".
 
 ### Guidance
 
-The policy covers how to use the ledger, including what several Agents on one
-worktree must know about it: Checks belong to the whole repository state,
-finish before committing, a reviewer waits until writers have stopped
-(5.6.1). The policy already says that CatPaw grants no permission.
+The policy covers how to use the ledger. Since 5.6.1 that includes two things
+for several sessions: Checks belong to the whole repository state (finish
+before committing; a reviewer waits until writers have stopped), and the
+convention for handing work over and reporting back described below.
 
 ### Communication and reports between sessions
 
@@ -134,9 +139,12 @@ is said to belong to, needs all three:
 A read-only view over existing records needs 1 and 2 and a recorded case of
 someone lacking it.
 
-Refusals today: `finish` and `gate` on the completion rules; state transitions
-(`finish` and `approve` only on open Work, invalid `block`/`reopen`/`drop`);
-malformed arguments, ids and board schema. A new refusal is a new ADR.
+Refusals today, from a reading of the error sites in `src/runtime/lib/`:
+`finish` and `gate` on the completion rules; state transitions (`finish` and
+`approve` only on open Work, invalid `block`/`reopen`/`drop`); malformed
+arguments, ids and board schema. A new refusal is a new ADR.
+
+Policy text is not covered by this gate. Open Question 2.
 
 ### Effect on ADR-0043
 
@@ -162,19 +170,37 @@ Multi-agent use is supported as it was exercised: by the existing commands.
 - The trial was small: three lanes, well-behaved executors, a few minutes
   each. It does not show that concurrent writes are safe.
 
+## On Acceptance
+
+ADR-0035's scope list is read with the sentence above. The README gains that
+sentence; its "is not" list stays. No code changes. Policy 5.6.1 is already
+written and does not depend on this ADR.
+
+## Decided
+
+By the user on 2026-11-30:
+
+- Project-specific collaboration is out; a generic layer that records and
+  conveys communication and reports between sessions is in (quoted above).
+- The policy describes the convention used in the trial ("写进 policy").
+- Of the three decisions on the first draft ("三项确认"): the board not
+  showing unstarted work stands; guidance as separate policy topics is
+  replaced by a section in the policy; the warning on overlapping held paths
+  lapses, as there are no paths.
+
 ## Open Questions
 
-1. Project-specific collaboration is out and the generic record-and-convey
-   layer is in (decided, see above). The policy describes the convention used
-   in the trial since 5.6.1 (decided by the user on 2026-11-30: "写进 policy").
-   Open: whether the brief should show a dispatch's text. That is a change to
-   the brief and has to pass the gate.
-2. Decided by the user on 2026-11-30 ("三项确认"), about the three decisions
-   made on the first draft: the board not showing unstarted work stands;
-   guidance as separate policy topics is replaced by a section in the policy;
-   the warning on overlapping held paths lapses, as there are no paths.
-3. Whether to run a longer trial (interactive Codex, a dispatch left waiting,
-   a real lane of an existing project) before deciding on this ADR.
+1. The user's position named a task board. In this draft the board is
+   `status` and the brief, with no board feature of its own. Is that what the
+   user means by it?
+2. Policy text has no admission rule. Two sections were added on the day of
+   the trial without a recorded failure. Should additions to the policy need
+   a trial observation or a recorded failure, to keep it from growing back
+   into a method library?
+3. Whether the brief should show a dispatch's text. A change to the brief;
+   it has to pass the gate.
+4. Whether to use the convention on a real lane of an existing project for a
+   while before deciding on this ADR.
 
 ## References
 
