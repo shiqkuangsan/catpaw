@@ -197,10 +197,10 @@ By the user on 2026-11-30:
 
 ## Open Questions
 
-1. Whether the brief should show a dispatch's text. A change to the brief;
-   it has to pass the gate.
-2. Whether to use the convention on a real lane of an existing project for a
-   while before deciding on this ADR.
+None open. This ADR waits on use: by the user's decision on 2026-11-30
+("其他按你建议"), the brief is left as it is until a failure is recorded, and
+the convention is to be used on a real lane of an existing project before
+this ADR is decided.
 
 ## References
 
