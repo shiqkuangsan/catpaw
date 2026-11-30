@@ -7,6 +7,9 @@
 - policy：说明“当前代码”是整个仓库的 HEAD 加未提交改动；检查后提交或改文件会让检查过期，应先 `finish` 再提交，
   或提交后重跑检查。
 - policy：几个 Agent 同时改一个工作区时，别人的写入也会让检查过期，回报的 blob 可能已变；复核方等各方停手后再核对。
+- policy：新增“多个会话”一节，写明把事交给另一个会话和报回来的约定（子 Work 加 note、检查与 Gap、收到后核对实际文件），
+  以及转述的话不算用户授权。CatPaw 只记录和展示，不通知、不唤醒。见
+  [ADR-0045](../../docs/decisions/0045-board-guidance-and-completion-proof.md)（提议中）。
 
 ## 5.6.0 - Unreleased
 

@@ -155,9 +155,8 @@ ADR-0043 stays Deferred. Nothing in it meets condition 3 today.
 The position changes by one sentence and says how additions are admitted.
 Multi-agent use is supported as it was exercised: by the existing commands.
 
-- The generic layer for communication and reports exists today only as a
-  convention over notes that the policy does not yet describe. Open
-  Question 1.
+- The generic layer for communication and reports is a convention over
+  notes, described in the policy since 5.6.1. Nothing enforces it.
 - The thin spots listed under Trial remain. The gate makes each wait for a
   recorded failure, which means the first such failure will be paid for.
 - The trial was small: three lanes, well-behaved executors, a few minutes
@@ -166,10 +165,10 @@ Multi-agent use is supported as it was exercised: by the existing commands.
 ## Open Questions
 
 1. Project-specific collaboration is out and the generic record-and-convey
-   layer is in (decided, see above). Open: whether the policy should describe
-   the convention used in the trial (dispatch as a note on a child Work, what
-   a report contains), and whether the brief should show a dispatch's text.
-   The second is a change to the brief and has to pass the gate.
+   layer is in (decided, see above). The policy describes the convention used
+   in the trial since 5.6.1 (decided by the user on 2026-11-30: "写进 policy").
+   Open: whether the brief should show a dispatch's text. That is a change to
+   the brief and has to pass the gate.
 2. The three decisions the user made on the first draft ("接受三个提议") no
    longer fit: the board not showing unstarted work stands; guidance as
    separate policy topics is replaced by a paragraph in the policy; the
