@@ -19,7 +19,9 @@ CatPaw 是 coding agent 的交付账本：在项目旁保存本地文件，让 a
 
 ## `finish` 检查什么
 
-Work 还有 open Gap，或者当前代码上最近一次 Check 没通过时，`catpaw finish` 和 `catpaw gate` 会拒绝。
+Work 还有 open Gap，或者当前代码上最近一次 Check 没通过时，`catpaw finish` 会拒绝。`catpaw gate` 按完成时的代码
+复查已完成的 Work，`gate <id>` 检查指定的一个 Work。Check 只对它运行时的代码有效：代码一变，之前的失败不再拦截，
+只有 `risk: high` 的 Work 必须有通过的 Check。
 `risk: high` 的 Work 还需要当前代码上的复核：另一个 Agent 或子 Agent 复核后记录并通过的 independent Check，
 或你明确放行（Agent 用 `catpaw approve <id> --quote` 记下你的原话）。Check 和 Note 只追加，所以后来的失败不会被更早的通过掩盖。
 Agent 规则见 [src/runtime/policy.md](src/runtime/policy.md)。
@@ -35,10 +37,11 @@ catpaw check W-001 passed "安全审查" --independent --actor reviewer   # 由�
 catpaw approve W-001 --quote "不用复核了，直接关"                    # 或者：你明确放行
 catpaw next W-001 "契约测试已通过；下一步：生产钉钉链路试运行"
 catpaw gap W-001 add "生产钉钉链路未验证"
+catpaw gap W-001 accept G1 "<你的理由，用你的原话>"                  # 只有你能接受 Gap
 catpaw finish W-001
 ```
 
-hook 会在会话开始时按最近活动顺序注入进行中的 Work，附 Next 的设定时间和此后新增的记录（Claude Code），并在推送时拦截不一致的记录（Git pre-push）。
+hook 会在会话开始时按最近活动顺序注入进行中的 Work，附 Next 的设定时间和此后新增的记录（Claude Code 和 Codex），并在推送时拦截不一致的记录（Git pre-push）。
 宿主接入、看板格式和 schema 2 转换见 [src/runtime/README.md](src/runtime/README.md)。
 
 ## 开发

@@ -6,7 +6,8 @@ Second draft, 2026-11-30. The first draft (four pillars: task board,
 collaboration guidance, handoff guidance, completion proof) was put on hold on
 2026-11-29 after an independent review and is in Git history at `bd8a7bd`.
 This draft is narrower. It follows the review and two trial rounds run on
-existing commands. It is not accepted; the Open Questions need the user.
+existing commands. It is not accepted; it waits on real use (see Open
+Questions).
 
 Date: 2026-11-30
 
@@ -91,7 +92,7 @@ changes. ADR-0035 lists "team sync" as not in scope; that item is replaced by:
 
 | Part | Form | Guaranteed by the CLI |
 |---|---|---|
-| Completion record | Checks bound to a snapshot, Gaps, `finish`, `gate`, review for `risk: high` | Records are append-only and consistent; a failure stays; `finish` and `gate` refuse on an open Gap or a non-passed latest Check. Not guaranteed: that a Check covers the acceptance, that an asserted Check was performed, or who recorded an `--independent` Check (ADR-0044). |
+| Completion record | Checks bound to a snapshot, Gaps, `finish`, `gate`, review for `risk: high` | Commands only add Checks and Notes and never rewrite one (the files can be edited by hand; `gap close` removes the Gap line and logs it); a failure stays in the log; `finish` refuses on an open Gap or a non-passed latest Check on the current snapshot, and `gate` re-checks finished Work on its finish snapshot. Not guaranteed: that a failed Check still blocks after the code changes (only `risk: high` must have a passed Check), that a Check covers the acceptance, that an asserted Check was performed, or who recorded an `--independent` Check (ADR-0044). |
 | Handoff | Next, notes, the session-start brief | The brief is generated from records. What an Agent writes in them is not checked. |
 | View | `status`, generated from the same records | Read-only. No record type exists only to feed a view. |
 | Guidance | The policy text | Nothing. It is text. |
@@ -141,8 +142,9 @@ someone lacking it.
 
 Refusals today, from a reading of the error sites in `src/runtime/lib/`:
 `finish` and `gate` on the completion rules; state transitions (`finish` and
-`approve` only on open Work, invalid `block`/`reopen`/`drop`); malformed
-arguments, ids and board schema. A new refusal is a new ADR.
+`approve` only on open Work, invalid `block`/`reopen`/`drop`); `next
+--if-unchanged` when Next has changed; `start` with an existing id; lock
+timeout; malformed arguments, ids and board schema. A new refusal is a new ADR.
 
 Policy text has a lower bar: an addition to the policy needs a trial
 observation or a recorded failure that it answers, named in the changelog

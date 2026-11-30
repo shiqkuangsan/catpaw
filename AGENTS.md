@@ -7,15 +7,15 @@ The version is owned by `src/runtime/VERSION` and `package.json`.
 
 | Path | Role |
 |---|---|
-| `src/runtime/policy.md` | Agent policy: four concepts, five rules, working method |
+| `src/runtime/policy.md` | Agent policy: when to start Work, checks, gaps, finishing, review, several sessions |
 | `src/runtime/lib/` | CLI implementation; the code is the board format authority |
-| `src/runtime/snippets/` | Host instruction block, Claude Code hook, Git pre-push |
+| `src/runtime/snippets/` | Host instruction block, Claude Code and Codex hooks, Git pre-push |
 | `tests/` | Executable behavior tests |
 | `docs/` | Maintainer rationale and ADRs; not shipped |
 
 The current design is
-[ADR-0035](docs/decisions/0035-catpaw-5-delivery-ledger-and-minimal-concepts.md).
-Earlier ADRs are history.
+[ADR-0035](docs/decisions/0035-catpaw-5-delivery-ledger-and-minimal-concepts.md)
+as amended by ADR-0036 to ADR-0044. Earlier ADRs are history.
 
 ## Boundaries
 

@@ -14,7 +14,7 @@ npm install -g /path/to/catpaw
 | Codex | 把 [snippets/codex-hooks.json](snippets/codex-hooks.json) 合并进 `~/.codex/hooks.json`，再在 CLI 里用 `/hooks` 审核并信任；hook 定义改动后需重新信任 |
 | 其他宿主 | 把 [snippets/agents.md](snippets/agents.md) 加入 `AGENTS.md`；Agent 按其中指引自行运行 `catpaw status` |
 | Git | 把 [snippets/pre-push](snippets/pre-push) 放到 `.git/hooks/pre-push`；违反规则的 done Work 会阻止推送 |
-| CI / 发布 | `catpaw gate <id>`：该 Work 在当前代码上不满足完成规则时 exit 1 |
+| CI / 发布 | `catpaw gate <id>`：进行中的 Work 按当前代码、已完成的 Work 按完成时的 snapshot 检查，不满足完成规则时 exit 1 |
 
 退出码：0 成功；1 违反完成规则（`finish`、`gate`）或代跑检查未通过；2 参数、环境错误或锁等待超时。
 
@@ -50,7 +50,7 @@ independent Check 由另一个 Agent 或子 Agent 复核后记录，CatPaw 不�
 5.4/5.5 写入的 `session`、`started`、`review` 字段会被忽略；`attest` 不影响判断，带 `attest: human` 的 Check 仍按 passed independent 计算。
 
 所有写命令在 `.lock` 下读改写，并发调用不会丢 Gap 或重复分配 id。`finish` 和 `gate` 把
-无法解析的内容视为违规：不合格式的 Gaps 行、重复 Gap 编号、未知 status/risk、
+无法解析的内容视为违规（不带编号的 `gate` 只检查 done 的 Work）：不合格式的 Gaps 行、重复 Gap 编号、未知 status/risk、
 frontmatter `id` 与目录不符、损坏的 `LOG.md` 条目。
 
 代跑检查：`catpaw check <id> "<摘要>" [--timeout 秒] -- <命令> [参数]`。命令在当前目录直接执行（不经 shell；

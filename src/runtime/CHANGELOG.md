@@ -10,6 +10,9 @@
 - policy：新增“多个会话”一节，写明把事交给另一个会话和报回来的约定（子 Work 加 note、检查与 Gap、收到后核对实际文件），
   以及转述的话不算用户授权。CatPaw 只记录和展示，不通知、不唤醒。见
   [ADR-0045](../../docs/decisions/0045-board-guidance-and-completion-proof.md)（提议中）。
+- 文字修正（自查查出，行为未变）：README 写明不带编号的 `gate` 只复查已完成的 Work、Check 只对运行时的代码有效；
+  示例补上 `gap accept`；runtime README 修正 `gate <id>` 对已完成 Work 的说法；policy 写明派单正文在 `LOG.md`、
+  子 Work 由交出方完成、“当前代码”的确切范围。
 
 ## 5.6.0 - Unreleased
 

@@ -21,8 +21,12 @@ verified, what was not, and refuses a completion that the records do not support
 
 ## What `finish` Checks
 
-`catpaw finish` and `catpaw gate` refuse a Work while it has an open Gap, or
-while the latest Check on the current code is not `passed`. A `risk: high` Work
+`catpaw finish` refuses a Work while it has an open Gap, or while the latest
+Check on the current code is not `passed`. `catpaw gate` re-checks finished
+Work against the code it was finished on, and one named Work with
+`gate <id>`. A Check counts only for the code it ran on: once the code
+changes, an earlier failure no longer blocks, and only `risk: high` Work
+must have a passed Check. A `risk: high` Work
 also needs a review on the current code: a passed `independent` Check from
 another Agent or a sub-agent, or your explicit approval, which the Agent
 records with your words (`catpaw approve <id> --quote`). Checks and Notes
@@ -40,10 +44,11 @@ catpaw check W-001 passed "security review" --independent --actor reviewer   # b
 catpaw approve W-001 --quote "ship it, no review needed"                     # or: your explicit approval
 catpaw next W-001 "Contract tests pass; next: production DingTalk dry-run"
 catpaw gap W-001 add "production DingTalk path not verified"
+catpaw gap W-001 accept G1 "<your reason, in your words>"                    # only you accept a Gap
 catpaw finish W-001
 ```
 
-Hooks inject active Work at session start (Claude Code), most recently active
+Hooks inject active Work at session start (Claude Code and Codex), most recently active
 first, with when Next was last set and what was recorded since; they also block pushes of
 inconsistent records (Git pre-push). See [src/runtime/README.md](src/runtime/README.md)
 for host integration, board format and schema 2 conversion.
@@ -55,6 +60,7 @@ npm test
 ```
 
 Design rationale lives in [docs/](docs/README.md); the current design is
-[ADR-0035](docs/decisions/0035-catpaw-5-delivery-ledger-and-minimal-concepts.md).
+[ADR-0035](docs/decisions/0035-catpaw-5-delivery-ledger-and-minimal-concepts.md)
+as amended by ADR-0036 to ADR-0044.
 CatPaw is not affiliated with any model vendor or similarly named product; see
 [NOTICE.md](NOTICE.md) and [LICENSE](LICENSE).
