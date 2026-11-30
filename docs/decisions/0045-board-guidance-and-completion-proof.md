@@ -144,7 +144,7 @@ Refusals today, from a reading of the error sites in `src/runtime/lib/`:
 `approve` only on open Work, invalid `block`/`reopen`/`drop`); malformed
 arguments, ids and board schema. A new refusal is a new ADR.
 
-Policy text is not covered by this gate. Open Question 2.
+Policy text is not covered by this gate. Open Question 1.
 
 ### Effect on ADR-0043
 
@@ -187,19 +187,19 @@ By the user on 2026-11-30:
   showing unstarted work stands; guidance as separate policy topics is
   replaced by a section in the policy; the warning on overlapping held paths
   lapses, as there are no paths.
+- The "task board" of the user's position is `status` and the session-start
+  brief; no board feature of its own is added ("对", in answer to that
+  question).
 
 ## Open Questions
 
-1. The user's position named a task board. In this draft the board is
-   `status` and the brief, with no board feature of its own. Is that what the
-   user means by it?
-2. Policy text has no admission rule. Two sections were added on the day of
+1. Policy text has no admission rule. Two sections were added on the day of
    the trial without a recorded failure. Should additions to the policy need
    a trial observation or a recorded failure, to keep it from growing back
    into a method library?
-3. Whether the brief should show a dispatch's text. A change to the brief;
+2. Whether the brief should show a dispatch's text. A change to the brief;
    it has to pass the gate.
-4. Whether to use the convention on a real lane of an existing project for a
+3. Whether to use the convention on a real lane of an existing project for a
    while before deciding on this ADR.
 
 ## References
