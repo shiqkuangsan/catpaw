@@ -182,6 +182,18 @@ No new record type. Each is generated from records that exist.
   several lanes add files to; record the Check before changing the files
   again. The trial observation behind them is recorded in ADR-0045.
 
+## No New Refusals
+
+The user, 2026-11-30: "catpaw 更多的是指导, 我不希望每一步卡的太死. 到时候做任务的时候,
+看了一堆东西发现是 catpaw 卡住了, 导致还得处理 catpaw."
+
+Nothing in this ADR stops an Agent that is doing its task. `--paths` adds
+information to a Check and to `status`; where the tool sees something
+doubtful it prints it and goes on. The only errors added are for arguments
+it cannot use at all, such as a path outside the Work's repositories, and
+those say what to pass instead. `finish` and `gate` refuse exactly what they
+refuse today.
+
 ## Admission
 
 ADR-0045 (Proposed) asks three things of an addition. Stated plainly for this
@@ -214,15 +226,16 @@ hand-kept table of lanes and its request are that case.
    not this one: `--root <dir>` computes the manifest from the same relative
    paths under `<dir>`, so the Check is bound to what was built, and it is
    current while the worktree files match those blobs. If the worktree
-   already differs from `<dir>` when the Check is recorded, it is refused or
-   marked; if `<dir>` is a Git checkout its `HEAD` is recorded. Until then
+   already differs from `<dir>` when the Check is recorded, the Check is
+   recorded and marked as such, not refused; if `<dir>` is a Git checkout its `HEAD` is recorded. Until then
    such a Check uses `--paths` on the worktree files, says in its text where
    it was built, and is recorded before the files change again.
 2. Should `risk: high` Work be allowed to finish on scoped Checks alone, or
-   must its independent Check be whole-repository? Proposal: allowed, on one
-   condition that `finish` enforces: the files of the independent Check must
-   include every file of the self Check it reviews. Otherwise a reviewer who
-   looked at two of five files would let it pass. This is a new refusal.
+   must its independent Check be whole-repository? Proposal: allowed. When the
+   files of the independent Check do not include every file of the self
+   Check, `finish` and `status` say so and name the files the review did not
+   cover. The Atlas lead proposed refusing here; by the user's rule below it
+   is a warning.
 3. Focus for the brief when all lanes share one repository. Proposal: none
    now. The dispatch message names the Work, and `status <id>` is one
    command. An environment variable naming a Work was considered and needs

@@ -126,6 +126,18 @@ Whether this layer needs more than notes is decided by the gate below. The
 trial's weakest point here is conveyance: the brief shows the first line of a
 dispatch, not its text.
 
+### Guidance first
+
+The user, 2026-11-30: "catpaw 更多的是指导, 我不希望每一步卡的太死. 到时候做任务的时候,
+看了一堆东西发现是 catpaw 卡住了, 导致还得处理 catpaw."
+
+CatPaw guides and records. It stops an Agent only where a false "done" would
+be written: `finish` and `gate`. Everything else it notices is printed and
+the command goes on. An Agent in the middle of a task should not have to
+stop and repair CatPaw; when a refusal costs time without having prevented a
+false "done", that is a defect to record, and a reason to turn the refusal
+into a warning.
+
 ### Gate for any addition
 
 A new command, field, note marker, record type or refusal, whatever part it
