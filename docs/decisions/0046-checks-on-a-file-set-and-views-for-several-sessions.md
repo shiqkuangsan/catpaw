@@ -1,11 +1,21 @@
 # ADR-0046: Checks On A File Set, And Views For Several Sessions
 
-Status: Proposed
+Status: Deferred
 
-Draft. The Atlas lead session reviewed the first version on 2026-11-30 and
-its points are worked in (see Review). The user has not decided. Nothing here
-is implemented. It takes the part of ADR-0043 (Deferred) that the trial and the
-Atlas lead both point at, and leaves the rest of that ADR deferred.
+Deferred by the user on 2026-11-30 ("同意"), on this reasoning: the admission
+conditions are met (see Admission), but they answer whether a failure was
+recorded, not whether the addition is worth its cost. On the first real order
+CatPaw caught nothing the project's own routine would have missed; the
+friction this ADR removes exists only because a snapshot designed for one
+Agent was taken into a shared worktree; one project with one way of working
+would benefit, while every user would carry a second kind of Check scope.
+Lanes in a shared worktree keep to the project's own routine and do not use
+CatPaw per lane. Reopen when a second project meets the same problem or a
+delivery defect is missed for lack of it. Nothing here is implemented.
+
+The Atlas lead session reviewed the first version on 2026-11-30 and its
+points are worked in (see Review). It takes the part of ADR-0043 (Deferred)
+that the trial and the Atlas lead both point at.
 
 Date: 2026-11-30
 

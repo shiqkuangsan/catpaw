@@ -146,3 +146,16 @@ test("a .catpaw directory without board markers is not a board", async () => {
   assert.equal(out, "");
   assert.match((await runError(child, "status")).message, /catpaw init/);
 });
+
+test("check takes its summary from --body-file when none is given", async () => {
+  const dir = await project();
+  await run(dir, "start", "x");
+  const file = path.join(await tempDir(), "body.md");
+  await writeFile(file, "\nReviewed the diff\n\nDetails follow.\n");
+  await run(dir, "check", "W-001", "passed", "--body-file", file);
+  const log = parseLog(await readFile(path.join(dir, ".catpaw/work/W-001/LOG.md"), "utf8"));
+  const check = log.find((e) => e.kind === "check");
+  assert.equal(check.result, "passed");
+  assert.match((await run(dir, "status", "W-001")).text, /check passed \(self\).*: Reviewed the diff/);
+  assert.equal((await runError(dir, "check", "W-001", "passed")).code, "ERR_ARGS");
+});

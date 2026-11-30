@@ -46,8 +46,10 @@ Usage: catpaw <command> [args] [--project <path>] [--json]
         [--goal text] [--acceptance text]... [--next text]
   status [<id>]                         Active Work by recent activity, or one
                                         Work with finishability and Next hash
-  check <id> <passed|failed|blocked|not-run> <summary>
+  check <id> <passed|failed|blocked|not-run> [<summary>]
         [--independent] [--actor name] [--output path]... [--body-file f|-]
+                                        Without summary the body's first line
+                                        is the summary
   check <id> <summary> [--timeout sec] [...] -- <command> [args]
                                         CatPaw runs the command and records
                                         the result from its exit code
@@ -421,6 +423,7 @@ const commands = {
     let text;
     let ran = null;
     let snap;
+    let extra;
     if (command) {
       if (!command.length) throw new CatpawError("Missing command after '--'.", "ERR_ARGS");
       if (ctx.args.length !== 2) {
@@ -433,7 +436,10 @@ const commands = {
     } else {
       result = need(ctx.args[1], "result");
       if (!RESULTS.has(result)) throw new CatpawError(`Result must be one of ${[...RESULTS].join(", ")}.`, "ERR_ARGS");
-      text = need(ctx.args[2], "summary");
+      // As with note: with only --body-file, its first line is the summary.
+      extra = await bodyFrom(ctx.options);
+      text = ctx.args[2] ?? "";
+      if (!text.trim()) need(extra.trim(), "summary (argument or --body-file)");
       snap = await snapshotFor(board, work);
     }
     const entry = {
@@ -448,7 +454,7 @@ const commands = {
     const outputs = [...(ran ? [ran.output] : []), ...(ctx.options.output ?? [])];
     if (outputs.length) entry.output = outputs;
     if (ran) entry.run = ran.run;
-    const extra = await bodyFrom(ctx.options);
+    extra ??= await bodyFrom(ctx.options);
     const body = [text, ran?.line, extra].filter(Boolean).join("\n\n");
     const current = ran?.after ?? snap;
     const { problems, recorded } = await lockBoard(board, async () => {
