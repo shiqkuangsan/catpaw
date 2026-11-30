@@ -144,7 +144,9 @@ Refusals today, from a reading of the error sites in `src/runtime/lib/`:
 `approve` only on open Work, invalid `block`/`reopen`/`drop`); malformed
 arguments, ids and board schema. A new refusal is a new ADR.
 
-Policy text is not covered by this gate. Open Question 1.
+Policy text has a lower bar: an addition to the policy needs a trial
+observation or a recorded failure that it answers, named in the changelog
+entry. Rewording and removal need neither.
 
 ### Effect on ADR-0043
 
@@ -190,16 +192,14 @@ By the user on 2026-11-30:
 - The "task board" of the user's position is `status` and the session-start
   brief; no board feature of its own is added ("对", in answer to that
   question).
+- Additions to the policy need a trial observation or a recorded failure
+  ("可以，设门槛").
 
 ## Open Questions
 
-1. Policy text has no admission rule. Two sections were added on the day of
-   the trial without a recorded failure. Should additions to the policy need
-   a trial observation or a recorded failure, to keep it from growing back
-   into a method library?
-2. Whether the brief should show a dispatch's text. A change to the brief;
+1. Whether the brief should show a dispatch's text. A change to the brief;
    it has to pass the gate.
-3. Whether to use the convention on a real lane of an existing project for a
+2. Whether to use the convention on a real lane of an existing project for a
    while before deciding on this ADR.
 
 ## References

@@ -30,6 +30,8 @@ Earlier ADRs are history.
 
 - Keep the concept set at Work, Check, Gap, Note. A new concept, field, command
   or file needs a real failure it prevents and an ADR.
+- An addition to `policy.md` needs a trial observation or a recorded failure
+  that it answers, named in the changelog entry. Rewording and removal do not.
 - Policy and runtime-facing docs are Simplified Chinese; code, tests and ADRs
   are English.
 - Update `VERSION`, `package.json` and `CHANGELOG.md` when behavior or board
