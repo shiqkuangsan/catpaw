@@ -457,7 +457,11 @@ const commands = {
       work.log.unshift(written);
       return { problems: evaluate(work, current.id), recorded: written };
     });
-    const verdict = problems.length ? `not finishable:\n${problems.map((p) => `  - ${p}`).join("\n")}` : "finishable";
+    // After drift the verdict is about files this result does not cover.
+    const drifted = ran?.run.drift ? " on the changed files; this result is not on them, run the check again" : "";
+    const verdict = problems.length
+      ? `not finishable${drifted}:\n${problems.map((p) => `  - ${p}`).join("\n")}`
+      : `finishable${drifted}`;
     const lines = [`${work.id} ${describe(entry)} on ${snap.id}`];
     if (ran) {
       lines.push(`  ${ran.line}`);

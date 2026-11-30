@@ -68,6 +68,16 @@ test("files changed during the run keep the result on the earlier snapshot", asy
   assert.notEqual(status.data.snapshot.id, entry.snapshot);
 });
 
+test("a failed run that changed files does not end in a bare finishable", async () => {
+  const dir = await project();
+  await run(dir, "start", "x");
+  const script = "require('fs').writeFileSync('generated.txt', 'x'); process.exit(1)";
+  const result = await run(dir, "check", "W-001", "build", "--", NODE, "-e", script);
+  assert.equal(result.exitCode, 1);
+  assert.doesNotMatch(result.text, /\nfinishable$/);
+  assert.match(result.text, /finishable on the changed files; this result is not on them, run the check again$/);
+});
+
 test("a run check does not accept a hand-written result", async () => {
   const dir = await project();
   await run(dir, "start", "x");
