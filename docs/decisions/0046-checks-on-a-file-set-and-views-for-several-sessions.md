@@ -201,10 +201,25 @@ one:
 
 1. It concerns verification of a delivery in flight. Yes.
 2. The CLI establishes it from files and Git. Yes: blob ids and `HEAD`.
-3. A recorded failure under existing commands. Not yet. What exists is the
-   trial observation of the cause, and the Atlas lead's account of a routine
-   in which the cause occurs hourly. No Atlas order has yet been run on
-   CatPaw and failed.
+3. A recorded failure under existing commands. Yes, since 2026-11-30: the
+   first real order (Atlas, one small change by lane S4, run on 5.6.0 while
+   lane S6 worked in the same worktree). The executor's two run Checks left
+   the current snapshot three times while the checked file never changed:
+   when the other lane wrote its files, when the lead committed that lane's
+   files, and when the executor wrote its own handoff file. The lead's
+   independent Check and `finish` landed on one snapshot only because no
+   other lane was writing at that moment. The readable `status` did not show
+   which Checks were still on the current snapshot; the lead compared
+   snapshot ids in `--json`. The order was completed all the same.
+
+The same order showed things this ADR does not answer: a Check that reads a
+repository the Work does not register is not affected when that repository
+changes; a done record does not carry the commit that followed it; Next is
+left stale after `finish`; and neither side found anything through Next or
+opened a run log, since session messages told them where to look. On the
+deliverable, the order caught nothing the project's existing routine would
+have missed, at a cost of about thirty extra commands and an estimated ten
+to fifteen minutes for the lead.
 
 The user has said, in the Atlas lead session and relayed here, that the
 design comes first and the user triggers the real trial afterwards. That
