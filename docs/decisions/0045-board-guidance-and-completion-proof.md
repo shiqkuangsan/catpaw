@@ -9,8 +9,8 @@ address: dispatch and ask records enter as "board" without passing the three
 conditions; no multi-agent feature meets condition 3 yet; "has a parent or
 children" also matches single-Agent follow-up Work; "proof" claims more than
 the CLI guarantees, since asserted and run Checks weigh the same; whether
-collaboration guidance belongs in CatPaw at all; the usage numbers below
-were not reproducible and are approximate.
+collaboration guidance belongs in CatPaw at all. The usage numbers below
+have been replaced with the reproducible source linked in Context.
 
 Date: 2026-11-29
 
@@ -20,10 +20,10 @@ ADR-0035 positioned CatPaw 5 as a delivery ledger and stated what it is not: a
 task tracker, a method library, an orchestrator or a permission system. It put
 team sync out of scope.
 
-A quick count of native records on the user's boards since 2026-11-02 (one
-script run on 2026-11-29, not audited) supports the ledger: 117 Work, 761 of
-1169 Checks run by CatPaw, 188 failed Checks kept, 157 Gaps opened of which 26
-were accepted by the user. The audit baseline behind ADR-0035 had 8 captured
+A count of native records on the user's boards since 2026-11-02, observed at
+2026-11-29T17:30:35Z in the [field-trial usage evaluation](../evaluations/5.x-field-trial-usage.md),
+supports the ledger: 120 Work, 677 of 977 Checks run by CatPaw, 176 failed
+Checks kept, 117 Gap-add events and 20 Gap-accept events. The audit baseline behind ADR-0035 had 8 captured
 Checks of about 260 and 9 failed or blocked results of about 1170.
 
 The same month shows the model being pulled outward. Ten ADRs were written
