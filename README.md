@@ -8,7 +8,10 @@ the next session or agent.
 
 It is not a task tracker, a method library, an agent orchestrator, or a
 permission system. The primary agent owns judgment; CatPaw records what was
-verified, what was not, and refuses a completion that the records do not support.
+verified and what was not. It refuses a completion that the records directly
+contradict: an open Gap, or a latest Check on the current code that did not
+pass. Beyond that it records and reports; only `risk: high` Work must have a
+passed Check and a review.
 
 ## Four Concepts
 
@@ -21,17 +24,35 @@ verified, what was not, and refuses a completion that the records do not support
 
 ## What `finish` Checks
 
+Each Check is bound to the code as it was recorded: the content of the files
+in every repository of the Work, tracked and untracked, excluding files Git
+ignores and the board. It does not depend on `HEAD` or the index. Committing
+checked content as it is keeps the Check current; any change, addition or
+removal of a file takes earlier Checks off the current code.
+
 `catpaw finish` refuses a Work while it has an open Gap, or while the latest
-Check on the current code is not `passed`. `catpaw gate` re-checks finished
-Work against the code it was finished on, and one named Work with
-`gate <id>`. A Check counts only for the code it ran on: once the code
-changes, an earlier failure no longer blocks, and only `risk: high` Work
-must have a passed Check. A `risk: high` Work
-also needs a review on the current code: a passed `independent` Check from
-another Agent or a sub-agent, or your explicit approval, which the Agent
-records with your words (`catpaw approve <id> --quote`). Checks and Notes
-are only appended, so a later failure cannot be hidden by an earlier pass. The
-agent policy is [src/runtime/policy.md](src/runtime/policy.md).
+Check on the current code is not `passed`. A `risk: high` Work must also have
+a passed Check on the current code and a review: a passed `independent` Check
+from another Agent or a sub-agent, or your explicit approval, which the Agent
+records with your words (`catpaw approve <id> --quote`). `catpaw gate`
+re-checks finished Work against the code it was finished on, and one named
+Work with `gate <id>`; it can run in a pre-push hook or CI.
+
+What it does not guarantee:
+
+- A Work of normal risk can finish with no Check at all, and once the code
+  changes, an earlier failure no longer blocks.
+- A Check run by CatPaw and a Check asserted by the Agent count the same, and
+  on the same code the latest one decides. A run Check takes its result from
+  the exit code; whether an asserted one was performed, CatPaw cannot tell.
+- `--independent` is set by whoever records the Check; CatPaw does not verify
+  who reviewed. Whether a Check covers the acceptance is the Agent's judgment.
+- When several sessions edit one worktree, another session's change to a file
+  takes your Checks off the current code as well.
+
+Commands only append Checks and Notes, so a failure stays in the record and
+cannot be hidden by an earlier pass. The agent policy is
+[src/runtime/policy.md](src/runtime/policy.md).
 
 ## Usage
 
