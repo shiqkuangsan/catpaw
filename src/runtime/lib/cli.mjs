@@ -31,7 +31,7 @@ import {
 import { convertBoard } from "./convert.mjs";
 import { addEntry, RESULTS } from "./log.mjs";
 import { auditDone, evaluate } from "./rules.mjs";
-import { takeSnapshot } from "./snapshot.mjs";
+import { CONTENT_PREFIX, takeSnapshot } from "./snapshot.mjs";
 
 const RUNTIME = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const REPEATABLE = new Set(["acceptance", "output", "repos"]);
@@ -393,12 +393,23 @@ const commands = {
         work.data.status === "done"
           ? problems.length ? "done record violates rules" : "done record consistent"
           : problems.length ? "not finishable" : "finishable";
+      // Ids from before 5.7.0 included HEAD and cannot be compared with these.
+      const byContent = (e) => String(e.snapshot ?? "").startsWith(CONTENT_PREFIX);
+      const code = [];
+      if (work.data.status === "done") {
+        const done = work.log.find((e) => e.kind === "done");
+        if (done && byContent(done)) code.push(`  Code: ${done.snapshot === snap.id ? "unchanged" : "changed"} since finish`);
+      } else {
+        const old = work.log.filter((e) => e.kind === "check" && !byContent(e)).length;
+        if (old) code.push(`  Note: ${old} check(s) recorded before 5.7.0 are bound to a commit, not to file content; run them again to count on the current code`);
+      }
       const text = [
         brief(facts, { latest: false }),
         `  Next hash: ${facts.next.hash} (for 'catpaw next ${work.id} --if-unchanged ${facts.next.hash}')`,
         `  Snapshot: ${snap.id} (${snap.detail})`,
         `  Finish: ${verdict}`,
         ...problems.map((p) => `    - ${p}`),
+        ...code,
         `  Recent (${recent.length} of ${work.log.length}):`,
         ...recent,
         `  Files: ${path.relative(ctx.project, work.files.dir)}/{WORK,LOG}.md`,

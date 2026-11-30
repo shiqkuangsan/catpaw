@@ -15,7 +15,7 @@ The version is owned by `src/runtime/VERSION` and `package.json`.
 
 The current design is
 [ADR-0035](docs/decisions/0035-catpaw-5-delivery-ledger-and-minimal-concepts.md)
-as amended by ADR-0036 to ADR-0044. Earlier ADRs are history.
+as amended by ADR-0036 to ADR-0044 and ADR-0047. Earlier ADRs are history.
 
 ## Boundaries
 

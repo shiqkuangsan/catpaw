@@ -8,7 +8,7 @@ test("normal Work finishes without checks and records the snapshot", async () =>
   const dir = await project();
   await run(dir, "start", "Small change");
   const result = await run(dir, "finish", "W-001", "done here");
-  assert.match(result.text, /W-001 done on snapshot [0-9a-f]{16}/);
+  assert.match(result.text, /W-001 done on snapshot c-[0-9a-f]{16}/);
   assert.equal((await run(dir, "gate")).exitCode, 0);
 });
 
@@ -94,7 +94,7 @@ test("snapshots cover sibling repositories", async () => {
   git(path.join(root, "lib"), "add", "-A");
   git(path.join(root, "lib"), "commit", "-qm", "lib change");
   const status = await run(dir, "status", "W-001");
-  assert.match(status.text, /\.\.\/lib@[0-9a-f]{12}\+clean/);
+  assert.match(status.text, /\.\.\/lib@[0-9a-f]{12}\+[0-9a-f]{12}/);
   assert.match(status.text, /not finishable/);
 });
 

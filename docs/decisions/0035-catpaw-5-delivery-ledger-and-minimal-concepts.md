@@ -6,7 +6,8 @@ Amended since, body kept as written. Where it differs from the code, the code
 and the later ADR hold: the board is schema 4 and `LOG.md` is newest first
 (ADR-0037); Checks can be run by CatPaw (ADR-0036); the policy has no numbered
 rules (ADR-0039); the independent checker is a policy rule, not enforced
-(ADR-0044); a snapshot also covers untracked files. The policy since 5.6.1
+(ADR-0044); a snapshot is the content of the files, untracked ones included,
+and no longer includes `HEAD` (ADR-0047). The policy since 5.6.1
 describes several sessions handing work over, which the "team sync" item
 below excluded; ADR-0045 proposes the replacement and is not accepted.
 

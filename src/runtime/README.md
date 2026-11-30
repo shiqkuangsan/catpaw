@@ -42,6 +42,9 @@ npm install -g /path/to/catpaw
 另含 `next`（新 Next 的 12 位 sha256），续接摘要据此给出“Next 设定时间、此后新增 K 条”，手工编辑后显示 unknown；代跑的 Check 另含 `run`
 （`command`、`cwd`、`exit`、`ms`，可选 `signal`，运行中文件变化时有 `drift`）。不要改写已有记录。
 
+snapshot 是 Work 所涉每个仓库目录下文件内容的摘要（路径加 Git 会存下的 blob，含未跟踪文件，不含被忽略的文件、文件权限位和看板），
+与 HEAD、暂存区无关：原样提交不改变它，任何文件内容变化、增删都会改变它。5.7.0 起的 id 以 `c-` 开头，此前的 id 含 HEAD，两者不可比。
+
 risk high 完成需要当前 snapshot 上最近的 self Check 和最近的 independent Check 都是 passed。
 independent Check 由另一个 Agent 或子 Agent 复核后记录，CatPaw 不核实复核者身份。
 
