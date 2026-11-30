@@ -68,7 +68,9 @@ replaced. Where it says CatPaw is not a task tracker and team sync is out of
 scope, read:
 
 > CatPaw records the delivery state of one Agent or several on one tree of
-> Work. It does not assign work, deliver messages, wake Agents or schedule.
+> Work, including what sessions hand to each other and report back, and shows
+> those records to whichever session reads the board. It does not assign
+> work, push messages, wake Agents or schedule.
 
 ### One Agent and several
 
@@ -98,10 +100,25 @@ worktree must know about it: Checks belong to the whole repository state,
 finish before committing, a reviewer waits until writers have stopped
 (5.6.1). The policy already says that CatPaw grants no permission.
 
-Rules about who the Agents are stay in the project's repository, as Atlas
-keeps them in `docs/handoff/relay.md`: rosters, which session edits which
-file, how sessions message or wake each other, what a sub-level reports
-upward. CatPaw does not establish identity (ADR-0044) and does not ship these.
+### Communication and reports between sessions
+
+Decided by the user on 2026-11-30: "我确实不打算做项目自己的协作, 仅仅是给 agent
+多会话场景下, 通信和回报做通用层的记录和传达."
+
+- Record: what one session hands to another and what comes back is written
+  on the Work it concerns. Today a dispatch is a note on the lane's Work and a
+  report is Checks, Gaps, a note and Next.
+- Convey: the session-start brief and `status` show those records to the
+  session that reads the board. This is pull. CatPaw cannot reach a session
+  that does not read; pushing and waking belong to the host or the user.
+- Generic only: the layer knows Work and records, not a project's roster,
+  roles, numbering or file ownership. Those stay in the project's repository,
+  as Atlas keeps them in `docs/handoff/relay.md`. CatPaw does not establish
+  identity (ADR-0044).
+
+Whether this layer needs more than notes is decided by the gate below. The
+trial's weakest point here is conveyance: the brief shows the first line of a
+dispatch, not its text.
 
 ### Gate for any addition
 
@@ -138,9 +155,9 @@ ADR-0043 stays Deferred. Nothing in it meets condition 3 today.
 The position changes by one sentence and says how additions are admitted.
 Multi-agent use is supported as it was exercised: by the existing commands.
 
-- The user's stated wish for a task board and collaboration guidance is met
-  only in part: the board is `status`, and guidance stops at the ledger.
-  Open Question 1.
+- The generic layer for communication and reports exists today only as a
+  convention over notes that the policy does not yet describe. Open
+  Question 1.
 - The thin spots listed under Trial remain. The gate makes each wait for a
   recorded failure, which means the first such failure will be paid for.
 - The trial was small: three lanes, well-behaved executors, a few minutes
@@ -148,10 +165,11 @@ Multi-agent use is supported as it was exercised: by the existing commands.
 
 ## Open Questions
 
-1. Collaboration guidance. The user's position names it as a part of CatPaw;
-   the review advised keeping it in project repositories; this draft ships
-   only what concerns the ledger. Does the user accept that line, or should
-   CatPaw ship a general text on dispatching and reporting?
+1. Project-specific collaboration is out and the generic record-and-convey
+   layer is in (decided, see above). Open: whether the policy should describe
+   the convention used in the trial (dispatch as a note on a child Work, what
+   a report contains), and whether the brief should show a dispatch's text.
+   The second is a change to the brief and has to pass the gate.
 2. The three decisions the user made on the first draft ("接受三个提议") no
    longer fit: the board not showing unstarted work stands; guidance as
    separate policy topics is replaced by a paragraph in the policy; the
