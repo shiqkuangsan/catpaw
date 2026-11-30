@@ -12,6 +12,7 @@ policy 文字和一处输出修正，命令、规则和看板格式不变。来�
   [ADR-0045](../../docs/decisions/0045-board-guidance-and-completion-proof.md)（提议中）。
 - 修复：`check ... --` 的命令改了文件时，结论行此前只按运行后的文件打印 `finishable`，即使刚记下的是失败；
   现在写明这条结果不在已变的文件上、需要重跑检查。完成规则不变。
+- `--help`：`approve` 的说明改为与行为一致（对任何 open 的 Work 都会记录，对 risk high 算作复核）。
 - 文字修正（自查查出，行为未变）：README 写明不带编号的 `gate` 只复查已完成的 Work、Check 只对运行时的代码有效；
   示例补上 `gap accept`；runtime README 修正 `gate <id>` 对已完成 Work 的说法；policy 写明派单正文在 `LOG.md`、
   子 Work 由交出方完成、“当前代码”的确切范围。

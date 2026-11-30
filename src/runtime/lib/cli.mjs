@@ -61,8 +61,8 @@ Usage: catpaw <command> [args] [--project <path>] [--json]
   gap <id> close <G#> <how>             Gap resolved
   finish <id> [summary]                 Mark done if the rules hold
   approve <id> --quote <user's words>   Record the user's explicit approval to
-                                        finish risk high Work without review,
-                                        with their words
+                                        finish without review, with their
+                                        words; it is the review for risk high
   block <id> <reason> | reopen <id> <reason> | drop <id> <reason>
   gate [<id>]                           Exit 1 on rule violations (pre-push, CI)
   hook session-start                    Brief for host SessionStart hooks
