@@ -36,6 +36,30 @@ import { CONTENT_PREFIX, takeSnapshot } from "./snapshot.mjs";
 const RUNTIME = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const REPEATABLE = new Set(["acceptance", "output", "repos"]);
 const BOOLEAN = new Set(["json", "help", "version", "independent", "apply"]);
+// Options each command reads. Any other option is an error that shows the
+// command's usage: an ignored option used to take the next word as its value,
+// so `check <id> <summary> --self` said "--self needs a value" and a misspelt
+// --independent could leave a self check.
+const GLOBAL_OPTIONS = ["project", "json", "help", "version"];
+const COMMAND_OPTIONS = {
+  start: ["risk", "repos", "id", "parent", "goal", "acceptance", "next"],
+  check: ["independent", "actor", "output", "bodyFile", "timeout"],
+  next: ["bodyFile", "ifUnchanged"],
+  note: ["bodyFile"],
+  approve: ["quote"],
+  convert: ["apply"],
+};
+const VALUE_OPTIONS = new Set(
+  [...GLOBAL_OPTIONS, ...Object.values(COMMAND_OPTIONS).flat()].filter((key) => !BOOLEAN.has(key)),
+);
+const TEXT_HINT = "Text is an argument after the id, not an option.";
+const OPTION_HINTS = {
+  self: "A check is self unless --independent is given.",
+  result: "The result is the word after the id.",
+  summary: TEXT_HINT,
+  reason: TEXT_HINT,
+  message: TEXT_HINT,
+};
 
 export const HELP = `CatPaw — delivery ledger for coding agents
 
@@ -77,6 +101,7 @@ Exit 1 also when a command run by 'check ... --' does not pass.`;
 export function parseArgs(argv) {
   const positional = [];
   const options = {};
+  const unknown = [];
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === "--") {
@@ -88,8 +113,12 @@ export function parseArgs(argv) {
     else if (arg.startsWith("--")) {
       const [rawKey, inline] = arg.slice(2).split(/=(.*)/s, 2);
       const key = rawKey.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+      if (!BOOLEAN.has(key) && !VALUE_OPTIONS.has(key)) {
+        unknown.push(rawKey);
+        continue;
+      }
       let value = true;
-      if (!BOOLEAN.has(key)) {
+      if (VALUE_OPTIONS.has(key)) {
         value = inline ?? argv[++i];
         if (value === undefined) throw new CatpawError(`--${rawKey} needs a value.`, "ERR_ARGS");
       }
@@ -97,7 +126,34 @@ export function parseArgs(argv) {
       else options[key] = value;
     } else positional.push(arg);
   }
-  return { positional, options };
+  return { positional, options, unknown };
+}
+
+// The command's lines from HELP, without their descriptions.
+function usage(name) {
+  const lines = HELP.split("\n");
+  const picked = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
+    if (!line.startsWith("  ") || line.startsWith("   ")) continue;
+    if (!line.trim().split(" | ").some((form) => form.split(" ")[0] === name)) continue;
+    picked.push(line);
+    while (lines[i + 1]?.startsWith("        [")) picked.push(lines[++i]);
+  }
+  return picked.map((line) => (line.length > 40 && line.slice(0, 40).endsWith("  ") ? line.slice(0, 40) : line).trimEnd());
+}
+
+function usageError(name, message) {
+  return new CatpawError([message, "Usage:", ...usage(name)].join("\n"), "ERR_ARGS");
+}
+
+function checkOptions(name, options, unknown) {
+  const allowed = new Set([...GLOBAL_OPTIONS, "command", ...(COMMAND_OPTIONS[name] ?? [])]);
+  const dashed = (key) => key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+  const wrong = [...unknown, ...Object.keys(options).filter((key) => !allowed.has(key)).map(dashed)];
+  if (!wrong.length) return;
+  const hints = [...new Set(wrong.map((option) => OPTION_HINTS[option]).filter(Boolean))];
+  throw usageError(name, [`'${name}' does not take ${wrong.map((option) => `--${option}`).join(", ")}.`, ...hints].join(" "));
 }
 
 async function readStdin() {
@@ -349,11 +405,15 @@ async function changeGap(ctx, board) {
   return { text: `${work.id} ${body}`, data: { gap: gapId, action } };
 }
 
+function notOpen(work, action) {
+  const { status } = work.data;
+  const reopen = status === "done" ? "" : ` If it should go on, run 'catpaw reopen ${work.id} "<why>"' first.`;
+  return new CatpawError(`${work.id} is ${status}; only open Work can ${action}.${reopen}`, "ERR_STATE");
+}
+
 async function finishWork(ctx, board) {
   const work = await load(board, ctx.args[0]);
-  if (work.data.status !== "open") {
-    throw new CatpawError(`${work.id} is ${work.data.status}; only open Work can finish.`, "ERR_STATE");
-  }
+  if (work.data.status !== "open") throw notOpen(work, "finish");
   const snap = await snapshotFor(board, work);
   const problems = evaluate(work, snap.id);
   if (problems.length) {
@@ -445,8 +505,10 @@ const commands = {
       ran = await runCheck(ctx, board, work.id, command, snap);
       result = ran.result;
     } else {
-      result = need(ctx.args[1], "result");
-      if (!RESULTS.has(result)) throw new CatpawError(`Result must be one of ${[...RESULTS].join(", ")}.`, "ERR_ARGS");
+      result = ctx.args[1];
+      if (!RESULTS.has(result)) {
+        throw usageError("check", `The word after the id must be a result: ${[...RESULTS].join(", ")}; or give a command after '--' and its exit code decides.`);
+      }
       // As with note: with only --body-file, its first line is the summary.
       extra = await bodyFrom(ctx.options);
       text = ctx.args[2] ?? "";
@@ -551,9 +613,7 @@ const commands = {
     const board = await openBoard(ctx.project);
     return lockBoard(board, async () => {
       const work = await load(board, ctx.args[0]);
-      if (work.data.status !== "open") {
-        throw new CatpawError(`${work.id} is ${work.data.status}; only open Work can be approved.`, "ERR_STATE");
-      }
+      if (work.data.status !== "open") throw notOpen(work, "be approved");
       const snap = await snapshotFor(board, work);
       const entry = { at: now(), kind: "check", result: "passed", by: "independent", actor: "user", attest: "user", quote, snapshot: snap.id, repos: snap.detail };
       const body = `User approved finishing without review. User's words: "${quote}"`;
@@ -786,7 +846,7 @@ export async function main(
     cwd = process.cwd(),
   } = {},
 ) {
-  const { positional, options } = parseArgs(argv);
+  const { positional, options, unknown } = parseArgs(argv);
   if (options.version) {
     return { text: (await readFile(path.join(RUNTIME, "VERSION"), "utf8")).trim(), exitCode: 0 };
   }
@@ -794,6 +854,7 @@ export async function main(
   if (!name || options.help || name === "help") return { text: HELP, exitCode: 0 };
   const command = commands[name];
   if (!command) throw new CatpawError(`Unknown command '${name}'.\n\n${HELP}`, "ERR_ARGS");
+  checkOptions(name, options, unknown);
   const project = options.project
     ? path.resolve(cwd, options.project)
     : name === "init" ? path.resolve(cwd) : await resolveProject(cwd);

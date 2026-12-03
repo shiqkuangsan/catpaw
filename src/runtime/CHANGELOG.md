@@ -1,5 +1,17 @@
 # Changelog
 
+## 5.7.1 - Unreleased
+
+命令行参数出错时给出该命令的用法。命令、完成规则和看板格式不变。来自 2026-11-30 以来仍活跃的各项目会话记录
+（Claude Code 和 Codex，共 625 次 catpaw 调用）：Agent 两次写成 `check <id> <摘要> --self`（11-17、11-30），
+一次写成 `check <id> <摘要> --result passed`（11-30），得到的是“--self needs a value”或“Result must be one of …”，
+看不出该怎么写；另有一次在 blocked 的 Work 上 `finish`（11-30）。
+
+- 命令不认识的选项（拼错的、别的命令的）报错并列出该命令的用法，什么也不写。以前会被忽略，并把后面一个词当成它的值吞掉，
+  例如拼错的 `--independent` 后面跟 `--actor` 时，会记成一条 self 检查。`--self`、`--result`、`--summary` 等常见误写附一句提示。
+- `check` 的 id 后面不是结果词时，说明结果词的位置，并列出自记和代跑两种写法。
+- 在 blocked 或 dropped 的 Work 上 `finish`、`approve` 时，提示先 `catpaw reopen <id> "<原因>"`。
+
 ## 5.7.0 - Unreleased
 
 快照改为按文件内容计算，不再包含 HEAD。见

@@ -159,3 +159,42 @@ test("check takes its summary from --body-file when none is given", async () => 
   assert.match((await run(dir, "status", "W-001")).text, /check passed \(self\).*: Reviewed the diff/);
   assert.equal((await runError(dir, "check", "W-001", "passed")).code, "ERR_ARGS");
 });
+
+// Field trial after 5.7.0: agents wrote `check <id> <summary> --self` and
+// `check <id> <summary> --result passed`; the first said "--self needs a value".
+test("options a command does not take are errors that show its usage and write nothing", async () => {
+  const dir = await project();
+  await run(dir, "start", "x");
+  const logFile = path.join(dir, ".catpaw/work/W-001/LOG.md");
+  const before = await readFile(logFile, "utf8");
+  const self = await runError(dir, "check", "W-001", "sum", "--self");
+  assert.equal(self.code, "ERR_ARGS");
+  assert.match(self.message, /'check' does not take --self\. A check is self unless --independent is given\./);
+  assert.match(self.message, /Usage:\n {2}check <id> <passed\|failed\|blocked\|not-run> \[<summary>\]\n {8}\[--independent\]/);
+  assert.match((await runError(dir, "check", "W-001", "sum", "--result", "passed")).message, /The result is the word after the id\./);
+  // A misspelt --independent must not swallow the next option and leave a self check.
+  assert.equal((await runError(dir, "check", "W-001", "passed", "s", "--indepedent", "--actor", "rev")).code, "ERR_ARGS");
+  assert.match((await runError(dir, "finish", "W-001", "--summary", "done")).message, /Usage:\n {2}finish <id> \[summary\]$/);
+  assert.match((await runError(dir, "note", "W-001", "x", "--actor", "s4")).message, /'note' does not take --actor\./);
+  assert.match((await runError(dir, "block", "W-001", "--reason", "x")).message, /Usage:\n {2}block <id> <reason> \| reopen/);
+  assert.equal(await readFile(logFile, "utf8"), before);
+  await run(dir, "check", "W-001", "passed", "ok", "--actor", "me", "--json", "--project", dir);
+});
+
+test("a check without a result word shows both forms", async () => {
+  const dir = await project();
+  await run(dir, "start", "x");
+  const error = await runError(dir, "check", "W-001", "Read the logs");
+  assert.equal(error.code, "ERR_ARGS");
+  assert.match(error.message, /must be a result: passed, failed, blocked, not-run/);
+  assert.match(error.message, /check <id> <summary> \[--timeout sec\] \[\.\.\.\] -- <command> \[args\]/);
+});
+
+test("finishing blocked Work points to reopen", async () => {
+  const dir = await project();
+  await run(dir, "start", "x");
+  await run(dir, "block", "W-001", "waiting");
+  const error = await runError(dir, "finish", "W-001");
+  assert.equal(error.code, "ERR_STATE");
+  assert.match(error.message, /W-001 is blocked; only open Work can finish\. If it should go on, run 'catpaw reopen W-001 "<why>"' first\./);
+});
