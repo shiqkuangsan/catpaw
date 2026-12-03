@@ -52,6 +52,9 @@ catpaw gap W-001 accept G1 "<你的理由，用你的原话>"                  #
 catpaw finish W-001
 ```
 
+一个工作区在根目录放一个看板、子目录里是各自独立的仓库时，在任何一个子仓里运行 `catpaw` 都用根目录的看板：
+`start` 不给 `--repos` 时登记你所在的仓库，在子仓里 `init` 会指向根看板，不再另建。
+
 hook 会在会话开始时按最近活动顺序注入进行中的 Work，附 Next 的设定时间和此后新增的记录（Claude Code 和 Codex），并在推送时拦截不一致的记录（Git pre-push）。
 宿主接入、看板格式和 schema 2 转换见 [src/runtime/README.md](src/runtime/README.md)。
 

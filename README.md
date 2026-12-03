@@ -69,6 +69,11 @@ catpaw gap W-001 accept G1 "<your reason, in your words>"                    # o
 catpaw finish W-001
 ```
 
+In a workspace with one board at its root and independent repositories in
+subdirectories, run `catpaw` from any of them: it uses the root board, `start`
+without `--repos` records the repository you are in, and `init` there points
+to the root board instead of creating another.
+
 Hooks inject active Work at session start (Claude Code and Codex), most recently active
 first, with when Next was last set and what was recorded since; they also block pushes of
 inconsistent records (Git pre-push). See [src/runtime/README.md](src/runtime/README.md)

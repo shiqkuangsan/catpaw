@@ -181,6 +181,12 @@ async function walkState(dir) {
   return { head: "nogit", diff: hash.digest("hex") };
 }
 
+// The top of the Git working tree that contains dir, or null.
+export async function workTreeTop(dir) {
+  const result = await run(dir, ["rev-parse", "--show-toplevel"]);
+  return result.code === 0 && result.out.trim() ? result.out.trim() : null;
+}
+
 export async function takeSnapshot(projectRoot, repos, boardDir) {
   const states = [];
   for (const repo of repos) {

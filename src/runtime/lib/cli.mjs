@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { createWriteStream } from "node:fs";
-import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, realpath, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -31,7 +31,7 @@ import {
 import { convertBoard } from "./convert.mjs";
 import { addEntry, RESULTS } from "./log.mjs";
 import { auditDone, evaluate } from "./rules.mjs";
-import { CONTENT_PREFIX, takeSnapshot } from "./snapshot.mjs";
+import { CONTENT_PREFIX, takeSnapshot, workTreeTop } from "./snapshot.mjs";
 
 const RUNTIME = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const REPEATABLE = new Set(["acceptance", "output", "repos"]);
@@ -65,9 +65,13 @@ export const HELP = `CatPaw — delivery ledger for coding agents
 
 Usage: catpaw <command> [args] [--project <path>] [--json]
 
-  init                                  Create a schema ${SCHEMA} board in .catpaw/
+  init                                  Create a schema ${SCHEMA} board in .catpaw/,
+                                        unless a board above covers this directory
   start <title> [--risk high] [--repos a,b] [--id ID] [--parent ID]
         [--goal text] [--acceptance text]... [--next text]
+                                        --repos: paths from the board's
+                                        directory; default: the repository
+                                        you are in
   status [<id>]                         Active Work by recent activity, or one
                                         Work with finishability and Next hash
   check <id> <passed|failed|blocked|not-run> [<summary>]
@@ -179,14 +183,38 @@ export async function resolveProject(start) {
   }
 }
 
+// Work recorded on a board does not show on a board further up, so a session
+// can miss it; init no longer creates such boards, but older ones exist.
+async function outerBoard(root) {
+  for (let dir = path.dirname(root); ; dir = path.dirname(dir)) {
+    if (dir !== os.homedir() && (await detectSchema(dir)) !== null) return boardPaths(dir).dir;
+    if (path.dirname(dir) === dir) return null;
+  }
+}
+
+function outerNote(outer) {
+  return `Note: this board is inside the directory of another board, ${outer}; Work on one does not show on the other.`;
+}
+
 function need(value, label) {
   if (value === undefined || value === "") throw new CatpawError(`Missing ${label}.`, "ERR_ARGS");
   return value;
 }
 
-function repoList(options) {
-  const repos = (options.repos ?? []).flatMap((r) => r.split(",")).map((r) => r.trim()).filter(Boolean);
-  return repos.length ? repos : ["."];
+function givenRepos(options) {
+  return (options.repos ?? []).flatMap((r) => r.split(",")).map((r) => r.trim()).filter(Boolean);
+}
+
+// Without --repos, the repository the Agent is in, as a path from the board's
+// directory: nested repositories are often ignored by the board's own one,
+// whose snapshot then holds none of their files. "." when the repository is
+// the board's own or lies outside the board's directory.
+async function inferredRepo(ctx, board) {
+  const top = await workTreeTop(ctx.cwd);
+  if (!top) return ".";
+  const rel = path.relative(await realpath(board.root).catch(() => board.root), top);
+  if (!rel || rel === ".." || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)) return ".";
+  return rel.split(path.sep).join("/");
 }
 
 function now() {
@@ -351,6 +379,14 @@ async function startWork(ctx, board) {
     ["Decisions", ""],
     ["Next", ctx.options.next ?? ""],
   ]);
+  const given = givenRepos(ctx.options);
+  const repos = given.length ? given : [await inferredRepo(ctx, board)];
+  const lines = [];
+  if (!given.length && repos[0] !== ".") lines.push(`  repos: ${repos[0]} (the repository you are in)`);
+  for (const repo of repos) {
+    const full = path.resolve(board.root, repo);
+    if (!(await stat(full).then(() => true, () => false))) lines.push(`  warning: repo '${repo}' not found (${full})`);
+  }
   const work = {
     id,
     files: workFiles(board, id),
@@ -359,7 +395,7 @@ async function startWork(ctx, board) {
       title,
       status: "open",
       risk: ctx.options.risk ?? "normal",
-      repos: repoList(ctx.options),
+      repos,
       parent: ctx.options.parent ?? null,
       created: today(),
       updated: today(),
@@ -370,7 +406,8 @@ async function startWork(ctx, board) {
   const first = { at: now(), kind: "note" };
   if (nextText(work)) first.next = nextHash(nextText(work));
   await recordEntry(board, work, first, `Started: ${title}`);
-  return { text: `Started ${id}: ${title}\n${path.relative(ctx.project, work.files.work)}`, data: summary(work) };
+  const text = [`Started ${id}: ${title}`, path.relative(ctx.project, work.files.work), ...lines].join("\n");
+  return { text, data: summary(work) };
 }
 
 async function changeGap(ctx, board) {
@@ -427,6 +464,14 @@ async function finishWork(ctx, board) {
 
 const commands = {
   async init(ctx) {
+    if (!ctx.options.project) {
+      const found = await resolveProject(ctx.cwd);
+      if (found !== ctx.cwd) {
+        const dir = boardPaths(found).dir;
+        const text = `Board already exists at ${dir}, which contains this directory; catpaw uses it from here. For a separate board here: catpaw init --project .`;
+        return { text, data: { created: false, board: dir } };
+      }
+    }
     const { paths, created } = await initBoard(ctx.project);
     return { text: created ? `Created ${paths.dir}` : `Board already exists at ${paths.dir}`, data: { created } };
   },
@@ -480,9 +525,10 @@ const commands = {
     const active = byActivity(await activeFacts(board, works));
     const counts = Object.fromEntries([...STATUSES].map((s) => [s, works.filter((w) => w.data.status === s).length]));
     const head = `CatPaw: ${active.length} active Work (${counts.done} done, ${counts.dropped} dropped)`;
+    const outer = await outerBoard(board.root);
     return {
-      text: [head, ...active.map(brief)].join("\n"),
-      data: { counts, active: active.map((f) => summary(f.work, f)) },
+      text: [head, ...(outer ? [outerNote(outer)] : []), ...active.map(brief)].join("\n"),
+      data: { counts, active: active.map((f) => summary(f.work, f)), ...(outer ? { outerBoard: outer } : {}) },
     };
   },
 
@@ -524,7 +570,7 @@ const commands = {
       repos: snap.detail,
     };
     if (ctx.options.actor) entry.actor = ctx.options.actor;
-    const outputs = [...(ran ? [ran.output] : []), ...(ctx.options.output ?? [])];
+    const outputs = [...(ran ? [ran.output] : []), ...(ctx.options.output ?? []).map((o) => storedPath(board, ctx.cwd, o))];
     if (outputs.length) entry.output = outputs;
     if (ran) entry.run = ran.run;
     extra ??= await bodyFrom(ctx.options);
@@ -680,8 +726,10 @@ const commands = {
     if (!active.length) return { text: "", data: {} };
     const full = active.slice(0, HOOK_FULL);
     const rest = active.slice(HOOK_FULL);
+    const outer = await outerBoard(board.root);
     const text = [
       `CatPaw: ${active.length} active Work in ${board.root}, most recently active first. Follow 'catpaw policy'; detail via 'catpaw status <id>'.`,
+      ...(outer ? [outerNote(outer)] : []),
       ...full.map(brief),
       ...(rest.length ? [`Other active Work (${rest.length}):`, ...rest.map(oneLine)] : []),
     ].join("\n");
@@ -729,6 +777,14 @@ async function ignoredByGit(file) {
 
 // Evidence that lives outside the project or in an ignored, cleanable
 // directory may be gone when someone audits the Check.
+// A path typed relative to where the Agent stood means nothing later: keep it
+// relative to the board's directory, or absolute when it lies outside.
+function storedPath(board, cwd, output) {
+  const file = path.resolve(cwd, output);
+  const rel = path.relative(board.root, file);
+  return rel && !rel.startsWith("..") && !path.isAbsolute(rel) ? rel.split(path.sep).join("/") : file;
+}
+
 async function outputWarnings(ctx, board, outputs) {
   const warnings = [];
   for (const output of outputs) {
